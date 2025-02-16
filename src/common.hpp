@@ -6,7 +6,7 @@
 #include <string>
 
 // 基本类型枚举
-enum class BasicType { Unknown, Int, Void };
+enum class BasicType { Unknown, Int, Void, Unit };
 inline constexpr const char *type_to_string(BasicType type) {
   switch (type) {
     case BasicType::Unknown:
@@ -15,6 +15,8 @@ inline constexpr const char *type_to_string(BasicType type) {
       return "int";
     case BasicType::Void:
       return "void";
+    case BasicType::Unit:
+      return "unit";
   }
   return "unknown";
 }

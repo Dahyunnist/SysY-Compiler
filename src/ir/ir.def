@@ -1,0 +1,11 @@
+#ifndef IRDefine
+#define IRDefine(x)
+#endif
+
+// Binary Opcode
+IRDefine(Id) IRDefine(Const) IRDefine(Value) IRDefine(BinExpr) IRDefine(Call)
+    IRDefine(Alloc) IRDefine(Load) IRDefine(Store) IRDefine(Return)
+        IRDefine(Jmp) IRDefine(BasicBlock) IRDefine(Body) IRDefine(Function)
+            IRDefine(Module)
+
+#undef IRDefine

@@ -34,11 +34,14 @@ class PrimitiveType : public Type {
 
   static const TypePtr Int;
   static const TypePtr Void;
+  static const TypePtr Unit;
 };
 
 inline const TypePtr PrimitiveType::Int = PrimitiveType::create(BasicType::Int);
 inline const TypePtr PrimitiveType::Void =
     PrimitiveType::create(BasicType::Void);
+inline const TypePtr PrimitiveType::Unit =
+    PrimitiveType::create(BasicType::Unit);
 
 class ArrayType;
 using ArrayTypePtr = std::shared_ptr<ArrayType>;
