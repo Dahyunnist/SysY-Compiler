@@ -1,0 +1,11 @@
+#ifndef ASMDefine
+#define ASMDefine(x)
+#endif
+
+// Binary Opcode
+ASMDefine(Arith) ASMDefine(ArithImm) ASMDefine(Mv) ASMDefine(Li) ASMDefine(La)
+    ASMDefine(Alloc) ASMDefine(Load) ASMDefine(Store) ASMDefine(Branch)
+        ASMDefine(Return) ASMDefine(Jump) ASMDefine(Call) ASMDefine(Ret)
+            ASMDefine(Label)
+
+#undef ASMDefine

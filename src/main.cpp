@@ -5,6 +5,9 @@
 #include <string>
 
 #include "ast/tree.hpp"
+#include "codegen/asm_emitter.hpp"
+#include "codegen/inst_selector.hpp"
+#include "codegen/reg_allocator.hpp"
 #include "ir/ir_translator.hpp"
 #include "semantic/type_checker.hpp"
 
@@ -98,6 +101,19 @@ int main(int argc, char **argv) {
         output << ir;
         return 0;
       }
+
+      auto inst_selector = InstSelector();
+      inst_selector.select(ir);
+      auto asms = inst_selector.get_module();
+      std::cout << "Instruction selection done" << std::endl;
+
+      auto reg_allocater = RegAllocator();
+      reg_allocater.allocate(asms);
+      std::cout << "Register allocation done" << std::endl;
+
+      auto asm_emitter = ASMEmitter(args.use_venus, output);
+      asm_emitter.emit(asms);
+      std::cout << "Assembly generated" << std::endl;
     }
 
     return 0;
