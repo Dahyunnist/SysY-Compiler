@@ -11,8 +11,8 @@ class IRTranslator {
  public:
   IRTranslator() = default;
 
-  void translate(std::shared_ptr<AST::Node> node);
-  IR::ValuePtr translateExp(std::shared_ptr<AST::Node> node);
+  void translate(AST::NodePtr node);
+  IR::ValuePtr translateExp(AST::NodePtr node);
   IR::ModulePtr get_module() { return module; }
 
  private:
@@ -33,18 +33,18 @@ class IRTranslator {
   const IR::ValuePtr zero_value = IR::Value::create(0);
 
   // 具体的翻译函数
-  void translateCompUnit(std::shared_ptr<AST::CompUnit> node);
-  void translateFuncDef(std::shared_ptr<AST::FuncDef> node);
-  void translateBlock(std::shared_ptr<AST::Block> node);
-  void translateVarDecl(std::shared_ptr<AST::VarDecl> node);
-  void translateVarDef(std::shared_ptr<AST::VarDef> node);
-  void translateAssignStmt(std::shared_ptr<AST::AssignStmt> node);
-  void translateReturnStmt(std::shared_ptr<AST::ReturnStmt> node);
-  IR::ValuePtr translateLVal(std::shared_ptr<AST::LVal> node);
-  IR::ValuePtr translateBinaryExp(std::shared_ptr<AST::BinaryExp> node);
-  IR::ValuePtr translateUnaryExp(std::shared_ptr<AST::UnaryExp> node);
-  IR::ValuePtr translateFuncCall(std::shared_ptr<AST::FuncCall> node);
-  IR::ValuePtr translateIntConst(std::shared_ptr<AST::IntConst> node);
+  void translateCompUnit(AST::CompUnitPtr node);
+  void translateFuncDef(AST::FuncDefPtr node);
+  void translateBlock(AST::BlockPtr node);
+  void translateVarDecl(AST::VarDeclPtr node);
+  void translateVarDef(AST::VarDefPtr node);
+  void translateAssignStmt(AST::AssignStmtPtr node);
+  void translateReturnStmt(AST::ReturnStmtPtr node);
+  IR::ValuePtr translateLVal(AST::LValPtr node);
+  IR::ValuePtr translateBinaryExp(AST::BinaryExpPtr node);
+  IR::ValuePtr translateUnaryExp(AST::UnaryExpPtr node);
+  IR::ValuePtr translateFuncCall(AST::FuncCallPtr node);
+  IR::ValuePtr translateIntConst(AST::IntConstPtr node);
 
   /// @brief 将一个 IR 节点加入当前基本块尾部
   /// @param node 要插入的 IR 节点
