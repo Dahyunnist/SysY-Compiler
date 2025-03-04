@@ -8,7 +8,7 @@
     return translate##type(n);                               \
   }
 
-void IRTranslator::translate(std::shared_ptr<AST::Node> node) {
+void IRTranslator::translate(AST::NodePtr node) {
   // 递归翻译 AST 的每个节点
   // 如果你添加了新的 AST 节点类型，记得在这里添加对应的翻译函数
   TRANSLATE_NODE(CompUnit)
@@ -21,7 +21,7 @@ void IRTranslator::translate(std::shared_ptr<AST::Node> node) {
   translateExp(node);
 }
 
-IR::ValuePtr IRTranslator::translateExp(std::shared_ptr<AST::Node> node) {
+IR::ValuePtr IRTranslator::translateExp(AST::NodePtr node) {
   TRANSLATE_NODE(BinaryExp)
   TRANSLATE_NODE(UnaryExp)
   TRANSLATE_NODE(FuncCall)
@@ -32,13 +32,13 @@ IR::ValuePtr IRTranslator::translateExp(std::shared_ptr<AST::Node> node) {
          "Unknown AST node type " + node->to_string() + " in IR translation");
 }
 
-void IRTranslator::translateCompUnit(std::shared_ptr<AST::CompUnit> node) {
+void IRTranslator::translateCompUnit(AST::CompUnitPtr node) {
   for (auto &unit : node->units) {
     translate(unit);
   }
 }
 
-void IRTranslator::translateFuncDef(std::shared_ptr<AST::FuncDef> node) {
+void IRTranslator::translateFuncDef(AST::FuncDefPtr node) {
   bb_table.clear();
 
   auto fn = IR::Function::create(IR::Id::create(node->name, IR::IdType::GLOBAL),
@@ -63,24 +63,31 @@ void IRTranslator::translateFuncDef(std::shared_ptr<AST::FuncDef> node) {
   module->functions.push_back(fn);
 }
 
-void IRTranslator::translateBlock(std::shared_ptr<AST::Block> node) {
+void IRTranslator::translateBlock(AST::BlockPtr node) {
   for (auto &stmt : node->stmts) {
     translate(stmt);
   }
 }
 
-void IRTranslator::translateVarDecl(std::shared_ptr<AST::VarDecl> node) {
+void IRTranslator::translateVarDecl(AST::VarDeclPtr node) {
   for (auto &def : node->defs) {
     translateVarDef(def);
   }
 }
 
-void IRTranslator::translateVarDef(std::shared_ptr<AST::VarDef> node) {
-  IR::IdPtr var_addr = mk_var_addr(node->ident);
+void IRTranslator::translateVarDef(AST::VarDefPtr node) {
+  // 假设你已经在语义分析阶段为每个变量生成了一个唯一的名称
+  // 如果是局部变量，只需要为每一个局部变量分配一个栈上的空间
+  ASSERT(node->symbol != nullptr, "Variable has no symbol");
+  ASSERT(!node->symbol->unique_name.empty(), "Variable has no unique name");
+  IR::IdPtr var_addr = mk_var_addr(node->symbol->unique_name);
   current_fn->allocs.push_back(IR::Alloc::create(var_addr, BasicType::Int, 1));
+
+  // 为了实现数组，你需要进一步完善这个函数
+  #warning IRTranslator::translateVarDef array not implemented
 }
 
-void IRTranslator::translateAssignStmt(std::shared_ptr<AST::AssignStmt> node) {
+void IRTranslator::translateAssignStmt(AST::AssignStmtPtr node) {
   // 翻译左值和右值
   // 因为左值一定是个变量，对变量的赋值在Accipit中对应对地址的Store
   // 而右值是一个表达式，可以规约到一个Value
@@ -88,21 +95,22 @@ void IRTranslator::translateAssignStmt(std::shared_ptr<AST::AssignStmt> node) {
 #warning Not implemented: IRTranslator::translateAssignStmt
 }
 
-void IRTranslator::translateReturnStmt(std::shared_ptr<AST::ReturnStmt> node) {
+void IRTranslator::translateReturnStmt(AST::ReturnStmtPtr node) {
   // 如果有返回值
-  //    需要将返回值存入 ret_addr
+  // 需要将返回值存入 ret_addr
   // 跳转到出口并添加BasicBlock的跳转关系
+
 #warning Not implemented: IRTranslator::translateReturnStmt
 }
 
-IR::ValuePtr IRTranslator::translateLVal(std::shared_ptr<AST::LVal> node) {
+IR::ValuePtr IRTranslator::translateLVal(AST::LValPtr node) {
   // 请从对应的地址load需要的局部变量
   // 如果是数组， 请先用Gep计算偏移
+
 #warning Not implemented: IRTranslator::translateLVal
 }
 
-IR::ValuePtr IRTranslator::translateBinaryExp(
-    std::shared_ptr<AST::BinaryExp> node) {
+IR::ValuePtr IRTranslator::translateBinaryExp(AST::BinaryExpPtr node) {
   auto left_value = translateExp(node->left);
   auto right_value = translateExp(node->right);
   auto recv = new_temp();
@@ -111,23 +119,22 @@ IR::ValuePtr IRTranslator::translateBinaryExp(
   return IR::Value::create(recv);
 }
 
-IR::ValuePtr IRTranslator::translateUnaryExp(
-    std::shared_ptr<AST::UnaryExp> node) {
+IR::ValuePtr IRTranslator::translateUnaryExp(AST::UnaryExpPtr node) {
   // 如果是+ 直接忽略并翻译内部表达式
   // 如果是- 翻译内部表达式后多加一条指令计算其负值
+
 #warning Not implemented: IRTranslator::translateUnaryExp
 }
 
-IR::ValuePtr IRTranslator::translateIntConst(
-    std::shared_ptr<AST::IntConst> node) {
+IR::ValuePtr IRTranslator::translateIntConst(AST::IntConstPtr node) {
   IR::ConstPtr value = IR::Const::create(node->value);
   return IR::Value::create(value);
 }
 
-IR::ValuePtr IRTranslator::translateFuncCall(
-    std::shared_ptr<AST::FuncCall> node) {
+IR::ValuePtr IRTranslator::translateFuncCall(AST::FuncCallPtr node) {
   // 翻译所有参数获取应当传递的Value
   // 构造被调用函数的符号
   // 用所有Value调用该函数
+
 #warning Not implemented: IRTranslator::translateFuncCall
 }
