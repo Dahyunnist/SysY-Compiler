@@ -185,7 +185,7 @@ class Alloc : public Node {
   }
 
   std::string to_string() const override {
-    return "let " + recv->to_string() + " = alloc " + type_to_string(type) +
+    return "let " + recv->to_string() + " = alloca " + type_to_string(type) +
            ", " + std::to_string(size);
   }
 };
