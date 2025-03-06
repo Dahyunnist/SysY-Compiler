@@ -83,8 +83,8 @@ void IRTranslator::translateVarDef(AST::VarDefPtr node) {
   IR::IdPtr var_addr = mk_var_addr(node->symbol->unique_name);
   current_fn->allocs.push_back(IR::Alloc::create(var_addr, BasicType::Int, 1));
 
-  // 为了实现数组，你需要进一步完善这个函数
-  #warning IRTranslator::translateVarDef array not implemented
+// 为了实现数组，你需要进一步完善这个函数
+#warning IRTranslator::translateVarDef array not implemented
 }
 
 void IRTranslator::translateAssignStmt(AST::AssignStmtPtr node) {
