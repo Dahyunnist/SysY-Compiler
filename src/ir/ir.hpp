@@ -160,12 +160,10 @@ class Call : public Node {
 
   std::string to_string() const override {
     std::string call_str =
-        "let " + recv->to_string() + " = call " + func->to_string() + " ";
-    for (int i = 0; i < args.size(); i++) {
-      call_str += args[i]->to_string();
-      if (i != args.size() - 1) {
-        call_str += ", ";
-      }
+        "let " + recv->to_string() + " = call " + func->to_string();
+    for (const auto &arg : args) {
+      call_str += ", ";
+      call_str += arg->to_string();
     }
     return call_str;
   }
@@ -235,9 +233,7 @@ class Return : public Node {
   }
   static ReturnPtr create() { return std::make_shared<Return>(); }
 
-  std::string to_string() const override {
-    return "return " + value->to_string();
-  }
+  std::string to_string() const override { return "ret " + value->to_string(); }
 };
 
 class Jmp : public Node {
