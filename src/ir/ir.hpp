@@ -243,7 +243,9 @@ class Jmp : public Node {
   Jmp(IdPtr label) : label(label) {}
   static JmpPtr create(IdPtr label) { return std::make_shared<Jmp>(label); }
 
-  std::string to_string() const override { return "jmp " + label->to_string(); }
+  std::string to_string() const override {
+    return "jmp label " + label->to_string();
+  }
 };
 
 class BasicBlock : public Node {
