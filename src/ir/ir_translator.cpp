@@ -104,8 +104,8 @@ void IRTranslator::translateReturnStmt(AST::ReturnStmtPtr node) {
 }
 
 IR::ValuePtr IRTranslator::translateLVal(AST::LValPtr node) {
-  // 请从对应的地址load需要的局部变量
-  // 如果是数组， 请先用Gep计算偏移
+  // 如果该LVal是整形，请从对应的地址load需要的局部变量
+  // 否则，只需要返回该变量的地址
 
 #warning Not implemented: IRTranslator::translateLVal
 }
@@ -121,7 +121,7 @@ IR::ValuePtr IRTranslator::translateBinaryExp(AST::BinaryExpPtr node) {
 
 IR::ValuePtr IRTranslator::translateUnaryExp(AST::UnaryExpPtr node) {
   // 如果是+ 直接忽略并翻译内部表达式
-  // 如果是- 翻译内部表达式后多加一条指令计算其负值
+  // 如果是- ! 翻译内部表达式后多加一条指令计算
 
 #warning Not implemented: IRTranslator::translateUnaryExp
 }
