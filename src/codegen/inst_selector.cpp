@@ -35,6 +35,8 @@ void InstSelector::select(const IR::NodePtr node) {
 }
 
 void InstSelector::selectFunction(const IR::FunctionPtr fn) {
+  // 对于朴素的寄存器分配，每条指令需要的数据都从栈上加载，得到的所有结果也都存到栈上
+  // 请使用 curr_fn->var_offset 来跟踪所有栈上变量对应的偏移
   curr_fn = ASM::Function::create(fn->id->name, fn->temps);
   module.functions.push_back(curr_fn);
   selectBody(fn->body);
@@ -61,29 +63,31 @@ void InstSelector::selectJmp(const IR::JmpPtr jmp) {
 }
 
 void InstSelector::selectReturn(const IR::ReturnPtr ret) {
-  // Accipit的IR中，Return 指令只会出现在exit block中
-  // 而exit block的内容和处理又是固定的，所以怎么翻译Return并不重要
-  // 只需要在这里添加一条ret指令即可
-  // 详情请看 asm_emmitter
+  // Accipit 中，Return 指令只会出现在exit block中
+  // 而 exit block 需要做的事基本是固定的，所以当前模板直接选择在 emitter
+  // 中处理 如果你遵循这一设计，那么此函数并不会被调用
 #warning Not implemented: InstSelector::selectReturn
 }
 
 void InstSelector::selectStore(const IR::StorePtr store) {
-  // Store只会针对局部变量， 而所有局部变量又都已经被翻译为*.addr
-  // 在朴素的寄存器分配下，这里只要计算偏移并使用sp作为基址即可
-  // 不过由于 RISCV-32 得store
-  // 不能存储立即数，所以对立即数要先存入一个临时寄存器
+  // Store 可能针对局部变量也可能针对一个指针
+  // 对于局部变量，获取相对 sp 的偏移即可 -> offset(sp)
+  // 对于指针，请先将指针加载到寄存器中 -> 0(ptr)
+  // 考虑到 riscv-32 的 sw 指令不能存储立即数，请先把立即数存入寄存器
 #warning Not implemented: InstSelector::selectStore
 }
 
 void InstSelector::selectLoad(const IR::LoadPtr load) {
-  // 同样只有局部变量会被Load
-  // 在朴素的寄存器分配下，计算偏移并使用sp作为基址即可
+  // Load 可能针对局部变量也可能针对一个指针
+  // 对于局部变量，获取相对 sp 的偏移即可 -> offset(sp)
+  // 对于指针，请先将指针加载到寄存器中 -> 0(ptr)
+  // 在朴素的寄存器分配下，请把 load 指令的结果存到栈上
 }
 
 void InstSelector::selectAlloc(const IR::AllocPtr alloc) {
   // 只应该在entry block出现
   // 在朴素的寄存器分配下，只需要为该变量分配栈空间并记录偏移即可
+  // 此后如果要用到这个局部变量，可以直接从 map 中查找偏移并生成相应指令
   // 你可以使用 alloc_temp
 #warning Not implemented: InstSelector::selectAlloc
 }
@@ -91,10 +95,10 @@ void InstSelector::selectAlloc(const IR::AllocPtr alloc) {
 void InstSelector::selectCall(const IR::CallPtr call) {
   // 按照调用约定
   // 用a0-a7传递参数，多余的参数通过栈传递
-  // 保存调用者保存寄存器
+  // 保存调用者保存寄存器，在朴素的寄存器分配下，你无需在调用处保存寄存器
   // 调用函数
-  // 恢复调用者保存寄存器
-  // 返回值保存在a0中
+  // 恢复调用者保存寄存器，在朴素的寄存器分配下，你无需在调用处恢复寄存器
+  // 返回值在a0中，在朴素的寄存器分配下，请将其存入栈上
 #warning Not implemented: InstSelector::selectCall
 }
 
@@ -102,5 +106,6 @@ void InstSelector::selectBinExpr(const IR::BinExprPtr bin_expr) {
   // 根据运算符，选择对应的指令
   // 你要考虑不是所有运算都有直接的指令对应
   // 你还要考虑不同的指令对立即数的处理
+  // 在朴素的寄存器分配下，请将结果存入栈上
 #warning Not implemented: InstSelector::selectBinExpr
 }
