@@ -34,16 +34,6 @@ class InstSelector {
   /// @brief 将一个 ASM 指令加入当前基本块尾部
   /// @param inst 要插入的 ASM 指令
   inline void push_inst(ASM::InstPtr inst) { curr_bb->code.push_back(inst); }
-
-  /// @brief 构造一个临时寄存器，并将立即数 imm 存入其中
-  /// @param imm 立即数
-  /// @return 临时寄存器
-  inline ASM::Reg push_Li_for_temp(int imm) {
-    ASM::Reg temp(std::to_string(temp_count++) + ".tmp");
-    curr_fn->temps.push_back(temp);
-    push_inst(ASM::Li::create(temp, imm));
-    return temp;
-  }
 };
 
 #endif  // CODEGEN_INST_SELECTOR_HPP

@@ -424,9 +424,11 @@ class Function {
   /// @brief allocate space for temporary variables
   /// @param size size of the variable, in bytes
   /// @return the offset from sp
-  inline void alloc_temp(IR::IdPtr addr, int size = 4) {
+  inline int alloc_temp(IR::IdPtr addr, int size = 4) {
     var_offset[addr->name] = temp_stack_size;
+    int curr_offset = temp_stack_size;
     temp_stack_size += size;
+    return curr_offset;
   }
 
   /// @brief allocate space for saved registers
