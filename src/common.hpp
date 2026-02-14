@@ -8,7 +8,7 @@
 
 // 基本类型枚举
 enum class BasicType { Unknown, Int, Void };
-inline constexpr const char *type_to_string(BasicType type) {
+inline constexpr const char* type_to_string(BasicType type) {
   switch (type) {
     case BasicType::Unknown:
       return "unknown";
@@ -22,7 +22,7 @@ inline constexpr const char *type_to_string(BasicType type) {
 
 // 二元运算符枚举
 enum class BinaryOp { Add, Sub };
-inline constexpr const char *op_to_string(BinaryOp op) {
+inline constexpr const char* op_to_string(BinaryOp op) {
   switch (op) {
     case BinaryOp::Add:
       return "+";
@@ -34,7 +34,7 @@ inline constexpr const char *op_to_string(BinaryOp op) {
 
 // 一元运算符枚举
 enum class UnaryOp { Pos, Neg };
-inline constexpr const char *op_to_string(UnaryOp op) {
+inline constexpr const char* op_to_string(UnaryOp op) {
   switch (op) {
     case UnaryOp::Pos:
       return "+";
@@ -46,7 +46,7 @@ inline constexpr const char *op_to_string(UnaryOp op) {
 
 // use C++ RTTI to check the type of a shared_ptr
 template <typename T, typename U>
-inline bool type_of(const std::shared_ptr<U> &node) {
+inline bool type_of(const std::shared_ptr<U>& node) {
   return std::dynamic_pointer_cast<T>(node) != nullptr;
 }
 
@@ -65,7 +65,7 @@ enum class ErrorCode {
   SyntaxError = 1,
 };
 
-inline constexpr const char *error_to_string(ErrorCode code) {
+inline constexpr const char* error_to_string(ErrorCode code) {
   switch (code) {
     case ErrorCode::OK:
       return "OK";
@@ -80,7 +80,7 @@ class CompileError : public std::runtime_error {
   ErrorCode code;
   CompileError(ErrorCode code)
       : std::runtime_error(error_to_string(code)), code(code) {}
-  CompileError(ErrorCode code, const std::string &msg)
+  CompileError(ErrorCode code, const std::string& msg)
       : std::runtime_error(msg), code(code) {}
 };
 

@@ -11,7 +11,7 @@ extern int yydebug;  // 0: disable debug mode, 1: enable debug mode
 extern int yyparse();
 extern int yylex();
 extern int yylineno;  // line number
-extern FILE *yyin;
+extern FILE* yyin;
 AST::NodePtr root;
 
 class Argument {
@@ -21,7 +21,7 @@ class Argument {
   bool output_ir = false;
   bool use_venus = false;
 
-  Argument(int argc, char **argv) {
+  Argument(int argc, char** argv) {
     if (argc < 2) {
       throw std::runtime_error("Usage: " + std::string(argv[0]) +
                                " <input file> [output file] [--ir] [--venus]");
@@ -50,7 +50,7 @@ class Argument {
   }
 };
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
   try {
     yylineno = 1;  // initialize line number
 
@@ -65,9 +65,9 @@ int main(int argc, char **argv) {
     // yydebug = 1;
 
     if (int parse_status = yyparse()) {
-      throw CompileError(ErrorCode::SyntaxError,
-                         "Parse failed with status " +
-                             std::to_string(parse_status));
+      throw CompileError(
+          ErrorCode::SyntaxError,
+          "Parse failed with status " + std::to_string(parse_status));
     }
     fclose(yyin);
 
@@ -77,10 +77,10 @@ int main(int argc, char **argv) {
     }
 
     return 0;
-  } catch (const CompileError &e) {
+  } catch (const CompileError& e) {
     std::cerr << e.what() << std::endl;
     return static_cast<int>(e.code);
-  } catch (const std::exception &e) {
+  } catch (const std::exception& e) {
     std::cerr << e.what() << std::endl;
     return 1;
   }
