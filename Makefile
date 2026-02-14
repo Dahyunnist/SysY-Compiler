@@ -46,7 +46,7 @@ clean:
 	rm -f compiler
 
 test:
-	python3 sp25-tests/test.py $(shell git branch --show-current) .
+	python3 sp26-tests/test.py $(shell git branch --show-current) .
 
 format:
 	find $(SRC_DIR) \( -name "*.cpp" -o -name "*.hpp" -o -name "*.def" \) | xargs clang-format -i
