@@ -5,6 +5,7 @@
 #include <string>
 
 #include "ast/tree.hpp"
+#include "common.hpp"
 
 extern int yydebug;  // 0: disable debug mode, 1: enable debug mode
 extern int yyparse();
@@ -64,8 +65,9 @@ int main(int argc, char **argv) {
     // yydebug = 1;
 
     if (int parse_status = yyparse()) {
-      throw std::runtime_error("Parse failed with status " +
-                               std::to_string(parse_status));
+      throw CompileError(ErrorCode::SyntaxError,
+                         "Parse failed with status " +
+                             std::to_string(parse_status));
     }
     fclose(yyin);
 
@@ -75,6 +77,9 @@ int main(int argc, char **argv) {
     }
 
     return 0;
+  } catch (const CompileError &e) {
+    std::cerr << e.what() << std::endl;
+    return static_cast<int>(e.code);
   } catch (const std::exception &e) {
     std::cerr << e.what() << std::endl;
     return 1;

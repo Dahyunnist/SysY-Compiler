@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 #include <string>
 
 // 基本类型枚举
@@ -57,5 +58,30 @@ inline bool type_of(const std::shared_ptr<U> &node) {
       std::exit(1);                                                      \
     }                                                                    \
   } while (0)
+
+// Error codes for compiler diagnostics
+enum class ErrorCode {
+  OK = 0,
+  SyntaxError = 1,
+};
+
+inline constexpr const char *error_to_string(ErrorCode code) {
+  switch (code) {
+    case ErrorCode::OK:
+      return "OK";
+    case ErrorCode::SyntaxError:
+      return "Syntax Error";
+  }
+  return "Unknown Error";
+}
+
+class CompileError : public std::runtime_error {
+ public:
+  ErrorCode code;
+  CompileError(ErrorCode code)
+      : std::runtime_error(error_to_string(code)), code(code) {}
+  CompileError(ErrorCode code, const std::string &msg)
+      : std::runtime_error(msg), code(code) {}
+};
 
 #endif  // COMMON_HPP

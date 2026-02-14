@@ -7,12 +7,19 @@
 #define YYDEBUG 1
 void yyerror(const char *s);
 extern int yylex(void);
+extern int yylineno;
 using namespace AST;
 extern NodePtr root;
 
 template <typename T>
 inline std::shared_ptr<T> shared_cast(Node *ptr) {
   return std::shared_ptr<T>(static_cast<T *>(ptr));
+}
+
+inline std::string take_string(char *s) {
+    std::string result(s);
+    free(s);
+    return result;
 }
 
 %}
@@ -33,6 +40,7 @@ inline std::shared_ptr<T> shared_cast(Node *ptr) {
     AST::Node *node;
 }
 
+%define parse.error verbose
 %destructor { free($$); } <str_val>
 
 %start AstRoot
@@ -145,5 +153,5 @@ AddExp : MulExp { $$ = $1; }
 %%
 
 void yyerror(const char *s) {
-    printf("error: %s\n", s);
+    std::cerr << "Error at line " << yylineno << ": " << s << std::endl;
 }

@@ -12,12 +12,6 @@ extern int yylineno;
 
 namespace AST {
 
-inline std::string take_string(char *s) {
-    std::string result(s);
-    free(s);
-    return result;
-}
-
 class Node;
 using NodePtr = std::shared_ptr<Node>;
 class Node {
