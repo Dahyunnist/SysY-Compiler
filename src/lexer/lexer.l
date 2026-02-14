@@ -7,11 +7,14 @@
 #include "ast/tree.hpp"
 #include "parser/parser.tab.hh"
 #include <iostream>
+#include <string>
+#include <cstdlib>
 extern FILE *input;
+void yyerror(const char *s);
 %}
 
 digit [0-9]
-blank [ \t\n]
+blank [ \t\n\r]
 letter [_a-zA-Z]
 linecomment \/\/[^\n]*
 comment \/\*([^*]|\*[^/])*\*\/
@@ -36,7 +39,7 @@ identifier {letter}({letter}|{digit})*
 {linecomment}   { }
 {comment}       { }
 {blank}         { }
-.               { throw std::runtime_error("Unknown token '" + std::string(yytext) + "' at line " + std::to_string(yylineno)); }
+.               { std::string msg = "unknown character '" + std::string(yytext) + "'"; yyerror(msg.c_str()); exit(1); }
 
 %%
 

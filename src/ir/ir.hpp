@@ -161,7 +161,7 @@ class Call : public Node {
   std::string to_string() const override {
     std::string call_str =
         "let " + recv->to_string() + " = call " + func->to_string();
-    for (const auto &arg : args) {
+    for (const auto& arg : args) {
       call_str += ", ";
       call_str += arg->to_string();
     }
@@ -262,7 +262,7 @@ class BasicBlock : public Node {
 
   std::string to_string() const override {
     std::string block_str = label->to_string() + ":\n";
-    for (auto &inst : insts) {
+    for (auto& inst : insts) {
       block_str += "  " + inst->to_string() + "\n";
     }
     return block_str;
@@ -280,7 +280,7 @@ class Body : public Node {
 
   std::string to_string() const override {
     std::string body_str;
-    for (const auto &bb : bbs) {
+    for (const auto& bb : bbs) {
       body_str += bb->to_string();
     }
     return body_str;
@@ -321,14 +321,14 @@ class Module : public Node {
 
   std::string to_string() const override {
     std::string module_str;
-    for (const auto &func : functions) {
+    for (const auto& func : functions) {
       module_str += func->to_string();
     }
     return module_str;
   }
 };
 
-inline std::ostream &operator<<(std::ostream &os, const IR::ModulePtr module) {
+inline std::ostream& operator<<(std::ostream& os, const IR::ModulePtr module) {
   os << module->to_string();
   return os;
 }
