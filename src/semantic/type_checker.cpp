@@ -39,7 +39,7 @@ TypePtr TypeChecker::check(AST::NodePtr node) {
 }
 
 TypePtr TypeChecker::checkCompUnit(AST::CompUnitPtr node) {
-  for (auto &unit : node->units) {
+  for (auto& unit : node->units) {
     check(unit);
   }
   return nullptr;
@@ -98,7 +98,6 @@ TypePtr TypeChecker::checkAssignStmt(AST::AssignStmtPtr node) {
 }
 
 TypePtr TypeChecker::checkReturnStmt(AST::ReturnStmtPtr node) {
-  TypePtr expr_type = check(node->exp);
   // 判断返回值类型是否和函数声明的返回值类型相同
 
 #warning Not implemented: TypeChecker::checkReturnStmt

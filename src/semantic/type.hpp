@@ -11,7 +11,7 @@ class Type;
 using TypePtr = std::shared_ptr<Type>;
 class Type {
  public:
-  virtual bool equals(const TypePtr& other) const = 0;
+  virtual bool compatible(const TypePtr& other) const = 0;
   virtual std::string to_string() const = 0;
   virtual ~Type() = default;  // make the class polymorphic
 };
@@ -28,7 +28,7 @@ class PrimitiveType : public Type {
     return std::make_shared<PrimitiveType>(basic_type);
   }
 
-  bool equals(const TypePtr& other) const override;
+  bool compatible(const TypePtr& other) const override;
 
   std::string to_string() const override { return type_to_string(basic_type); }
 
@@ -43,32 +43,7 @@ inline const TypePtr PrimitiveType::Void =
 inline const TypePtr PrimitiveType::Unit =
     PrimitiveType::create(BasicType::Unit);
 
-class ArrayType;
-using ArrayTypePtr = std::shared_ptr<ArrayType>;
-class ArrayType : public Type {
- public:
-  TypePtr element_type;
-  std::vector<int> dims;
-
-  ArrayType(TypePtr element_type, std::vector<int> dims)
-      : element_type(element_type), dims(dims) {
-    ASSERT(dims.size() > 0, "Array dimension should be greater than 0");
-  }
-
-  static ArrayTypePtr create(TypePtr element_type, std::vector<int> dims) {
-    return std::make_shared<ArrayType>(element_type, dims);
-  }
-
-  bool equals(const TypePtr& other) const override;
-
-  std::string to_string() const override {
-    std::string result = element_type->to_string() + " (*)";
-    for (size_t i = 0; i < dims.size(); i++) {
-      result += "[" + std::to_string(dims[i]) + "]";
-    }
-    return result;
-  }
-};
+#warning Not implemented: ArrayType
 
 class FuncType;
 using FuncTypePtr = std::shared_ptr<FuncType>;
@@ -85,7 +60,7 @@ class FuncType : public Type {
     return std::make_shared<FuncType>(return_type, param_types);
   }
 
-  bool equals(const TypePtr& other) const override;
+  bool compatible(const TypePtr& other) const override;
 
   std::string to_string() const override {
     std::string result = return_type->to_string() + " (*)(";
