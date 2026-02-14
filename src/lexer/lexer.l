@@ -11,7 +11,7 @@ extern FILE *input;
 %}
 
 digit [0-9]
-blank [ \t\n]
+blank [ \t\n\r]
 letter [_a-zA-Z]
 linecomment \/\/[^\n]*
 comment \/\*([^*]|\*[^/])*\*\/

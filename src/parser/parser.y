@@ -29,9 +29,11 @@ inline std::shared_ptr<T> shared_cast(Node *ptr) {
 %union{
     int int_val;
     char *str_val;
-    BinaryOp op;
+    UnaryOp op;
     AST::Node *node;
 }
+
+%destructor { free($$); } <str_val>
 
 %start AstRoot
 %token ADD "+"
@@ -76,7 +78,7 @@ VarDefs : VarDef { $$ = new VarDecl(shared_cast<VarDef>($1)); }
     | VarDefs "," VarDef { static_cast<VarDecl*>($1)->add_def(shared_cast<VarDef>($3)); $$ = $1; }
     ;
 
-VarDef : IDENT { $$ = new VarDef($1); }
+VarDef : IDENT { $$ = new VarDef(take_string($1)); }
     ;
 
 // 同样的，由于 union 中的类型不能是 std::shared_ptr
@@ -86,7 +88,7 @@ VarDef : IDENT { $$ = new VarDef($1); }
 // 才能传入 FuncDef 的构造函数
 // 这里 shared_cast 是一个自定义的模板函数，用于将普通指针转换成 std::shared_ptr
 // 相当于 std::shared_ptr<T>(static_cast<T*>(ptr))
-FuncDef : "int" IDENT "(" ")" Block { $$ = new FuncDef(BasicType::Int, $2, shared_cast<Block>($5)); }
+FuncDef : "int" IDENT "(" ")" Block { $$ = new FuncDef(BasicType::Int, take_string($2), shared_cast<Block>($5)); }
     ;
 
 Block : "{" "}" { $$ = new Block(); }
@@ -109,7 +111,7 @@ Stmt : LVal "=" Exp ";" { $$ = new AssignStmt(shared_cast<LVal>($1), NodePtr($3)
 Exp : AddExp { $$ = $1; }
     ;
 
-LVal : IDENT { $$ = new LVal($1); }
+LVal : IDENT { $$ = new LVal(take_string($1)); }
     ;
 
 PrimaryExp : LVal { $$ = $1; }
@@ -120,13 +122,13 @@ IntConst : INTCONST { $$ = new IntConst($1); }
     ;
 
 UnaryExp : PrimaryExp { $$ = $1; }
-    | IDENT "(" ")" { $$ = new FuncCall($1); }
-    | IDENT "(" FuncRParams ")" { static_cast<FuncCall*>($3)->name = $1; $$ = $3; }
+    | IDENT "(" ")" { $$ = new FuncCall(take_string($1)); }
+    | IDENT "(" FuncRParams ")" { static_cast<FuncCall*>($3)->name = take_string($1); $$ = $3; }
     | UnaryOp UnaryExp { $$ = new UnaryExp($1, NodePtr($2)); }
     ;
 
-UnaryOp : "+" { $$ = BinaryOp::Add; }
-    | "-" { $$ = BinaryOp::Sub; }
+UnaryOp : "+" { $$ = UnaryOp::Pos; }
+    | "-" { $$ = UnaryOp::Neg; }
     ;
 
 FuncRParams : Exp { $$ = new FuncCall(NodePtr($1)); }

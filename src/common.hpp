@@ -31,6 +31,18 @@ inline constexpr const char *op_to_string(BinaryOp op) {
   return "unknown";
 }
 
+// 一元运算符枚举
+enum class UnaryOp { Pos, Neg };
+inline constexpr const char *op_to_string(UnaryOp op) {
+  switch (op) {
+    case UnaryOp::Pos:
+      return "+";
+    case UnaryOp::Neg:
+      return "-";
+  }
+  return "unknown";
+}
+
 // use C++ RTTI to check the type of a shared_ptr
 template <typename T, typename U>
 inline bool type_of(const std::shared_ptr<U> &node) {

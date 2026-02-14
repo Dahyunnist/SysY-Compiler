@@ -12,6 +12,12 @@ extern int yylineno;
 
 namespace AST {
 
+inline std::string take_string(char *s) {
+    std::string result(s);
+    free(s);
+    return result;
+}
+
 class Node;
 using NodePtr = std::shared_ptr<Node>;
 class Node {
@@ -51,9 +57,9 @@ class UnaryExp;
 using UnaryExpPtr = std::shared_ptr<UnaryExp>;
 class UnaryExp : public Node {
  public:
-  BinaryOp op;
+  UnaryOp op;
   NodePtr exp;
-  UnaryExp(BinaryOp op, NodePtr exp) : op(op), exp(exp) {}
+  UnaryExp(UnaryOp op, NodePtr exp) : op(op), exp(exp) {}
   std::string to_string() override {
     return "UnaryExp <op: " + std::string(op_to_string(op)) + ">";
   }
@@ -81,7 +87,7 @@ class FuncCall : public Node {
  public:
   std::string name;
   std::vector<NodePtr> args;
-  FuncCall(char const *name) : name(name) {}
+  FuncCall(std::string name) : name(std::move(name)) {}
   FuncCall(NodePtr exp) { add_arg(exp); }
   void add_arg(NodePtr exp) { args.push_back(exp); }
   std::string to_string() override { return "FuncCall <name: " + name + ">"; }
@@ -129,7 +135,7 @@ using VarDefPtr = std::shared_ptr<VarDef>;
 class VarDef : public Node {
  public:
   std::string ident;
-  VarDef(char const *ident) : ident(ident) {}
+  VarDef(std::string ident) : ident(std::move(ident)) {}
   std::string to_string() override { return "VarDef <ident: " + ident + ">"; }
 };
 
@@ -157,8 +163,8 @@ class FuncDef : public Node {
   std::string name;
 #warning Have not support params yet
   BlockPtr block;
-  FuncDef(BasicType return_btype, char const *name, BlockPtr block)
-      : return_btype(return_btype), name(name), block(block) {}
+  FuncDef(BasicType return_btype, std::string name, BlockPtr block)
+      : return_btype(return_btype), name(std::move(name)), block(block) {}
   std::string to_string() override {
     return "FuncDef <return_btype: " +
            std::string(type_to_string(return_btype)) + ", name: " + name + ">";
