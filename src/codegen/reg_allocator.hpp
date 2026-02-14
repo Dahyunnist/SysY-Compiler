@@ -7,7 +7,7 @@ class ASMEmitter;
 
 class RegAllocator {
  public:
-  void allocate(ASM::Module &mod);
+  void allocate(ASM::Module& mod);
   void allocate(ASM::FunctionPtr fn);
 
  private:

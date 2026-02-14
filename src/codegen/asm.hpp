@@ -35,11 +35,11 @@ class Reg {
 
   Reg(IR::IdPtr id) : name(id->name), physical(false) {}
 
-  bool operator==(const Reg &other) const {
+  bool operator==(const Reg& other) const {
     return name == other.name && physical == other.physical;
   }
-  bool operator!=(const Reg &other) const { return !(*this == other); }
-  bool operator<(const Reg &other) const { return name < other.name; }
+  bool operator!=(const Reg& other) const { return !(*this == other); }
+  bool operator<(const Reg& other) const { return name < other.name; }
   bool is_phys() const { return physical; }
 
  private:
@@ -76,15 +76,15 @@ class Inst {
 
   /// @brief 替换指令使用的寄存器
   /// @param reg_map 寄存器映射 (old_reg -> new_reg)
-  virtual void replace_uses(const RegMap &reg_map) = 0;
+  virtual void replace_uses(const RegMap& reg_map) = 0;
 
   /// @brief 替换指令定义的寄存器
   /// @param reg_map 寄存器映射 (old_reg -> new_reg)
-  virtual void replace_defs(const RegMap &reg_map) = 0;
+  virtual void replace_defs(const RegMap& reg_map) = 0;
 
   /// @brief 替换指令使用和定义的寄存器
   /// @param reg_map 寄存器映射 (old_reg -> new_reg)
-  virtual void replace_all(const RegMap &reg_map) {
+  virtual void replace_all(const RegMap& reg_map) {
     replace_uses(reg_map);
     replace_defs(reg_map);
   }
@@ -143,7 +143,7 @@ class Arith : public Inst {
 
   std::set<Reg> get_uses() const override { return {rs1, rs2}; }
   std::set<Reg> get_defs() const override { return {rd}; }
-  void replace_uses(const RegMap &reg_map) override {
+  void replace_uses(const RegMap& reg_map) override {
     if (reg_map.find(rs1) != reg_map.end()) {
       rs1 = reg_map.at(rs1);
     }
@@ -151,7 +151,7 @@ class Arith : public Inst {
       rs2 = reg_map.at(rs2);
     }
   }
-  void replace_defs(const RegMap &reg_map) override {
+  void replace_defs(const RegMap& reg_map) override {
     if (reg_map.find(rd) != reg_map.end()) {
       rd = reg_map.at(rd);
     }
@@ -176,12 +176,12 @@ class Mv : public Inst {
 
   std::set<Reg> get_uses() const override { return {rs}; }
   std::set<Reg> get_defs() const override { return {rd}; }
-  void replace_uses(const RegMap &reg_map) override {
+  void replace_uses(const RegMap& reg_map) override {
     if (reg_map.find(rs) != reg_map.end()) {
       rs = reg_map.at(rs);
     }
   }
-  void replace_defs(const RegMap &reg_map) override {
+  void replace_defs(const RegMap& reg_map) override {
     if (reg_map.find(rd) != reg_map.end()) {
       rd = reg_map.at(rd);
     }
@@ -202,8 +202,8 @@ class Li : public Inst {
 
   std::set<Reg> get_uses() const override { return {}; }
   std::set<Reg> get_defs() const override { return {rd}; }
-  void replace_uses(const RegMap &reg_map) override {}
-  void replace_defs(const RegMap &reg_map) override {
+  void replace_uses(const RegMap& reg_map) override {}
+  void replace_defs(const RegMap& reg_map) override {
     if (reg_map.find(rd) != reg_map.end()) {
       rd = reg_map.at(rd);
     }
@@ -233,12 +233,12 @@ class Load : public Inst {
 
   std::set<Reg> get_uses() const override { return {rs1}; }
   std::set<Reg> get_defs() const override { return {rd}; }
-  void replace_uses(const RegMap &reg_map) override {
+  void replace_uses(const RegMap& reg_map) override {
     if (reg_map.find(rs1) != reg_map.end()) {
       rs1 = reg_map.at(rs1);
     }
   }
-  void replace_defs(const RegMap &reg_map) override {
+  void replace_defs(const RegMap& reg_map) override {
     if (reg_map.find(rd) != reg_map.end()) {
       rd = reg_map.at(rd);
     }
@@ -268,7 +268,7 @@ class Store : public Inst {
 
   std::set<Reg> get_uses() const override { return {rs1, rs2}; }
   std::set<Reg> get_defs() const override { return {}; }
-  void replace_uses(const RegMap &reg_map) override {
+  void replace_uses(const RegMap& reg_map) override {
     if (reg_map.find(rs1) != reg_map.end()) {
       rs1 = reg_map.at(rs1);
     }
@@ -276,7 +276,7 @@ class Store : public Inst {
       rs2 = reg_map.at(rs2);
     }
   }
-  void replace_defs(const RegMap &reg_map) override {}
+  void replace_defs(const RegMap& reg_map) override {}
 };
 
 // 跳转指令
@@ -301,8 +301,8 @@ class Jump : public Inst {
 
   std::set<Reg> get_uses() const override { return {}; }
   std::set<Reg> get_defs() const override { return {}; }
-  void replace_uses(const RegMap &reg_map) override {}
-  void replace_defs(const RegMap &reg_map) override {}
+  void replace_uses(const RegMap& reg_map) override {}
+  void replace_defs(const RegMap& reg_map) override {}
 };
 
 // 函数指令
@@ -329,8 +329,8 @@ class Call : public Inst {
             Reg::t5, Reg::t6, Reg::a0, Reg::a1, Reg::a2, Reg::a3,
             Reg::a4, Reg::a5, Reg::a6, Reg::a7};
   }
-  void replace_uses(const RegMap &reg_map) override {}
-  void replace_defs(const RegMap &reg_map) override {}
+  void replace_uses(const RegMap& reg_map) override {}
+  void replace_defs(const RegMap& reg_map) override {}
 };
 
 class Ret : public Inst {
@@ -344,8 +344,8 @@ class Ret : public Inst {
     return {Reg::a0, Reg::ra};  // 返回值寄存器和返回地址
   }
   std::set<Reg> get_defs() const override { return {}; }
-  void replace_uses(const RegMap &reg_map) override {}
-  void replace_defs(const RegMap &reg_map) override {}
+  void replace_uses(const RegMap& reg_map) override {}
+  void replace_defs(const RegMap& reg_map) override {}
 };
 
 // 标签
@@ -366,8 +366,8 @@ class Label : public Inst {
 
   std::set<Reg> get_uses() const override { return {}; }
   std::set<Reg> get_defs() const override { return {}; }
-  void replace_uses(const RegMap &reg_map) override {}
-  void replace_defs(const RegMap &reg_map) override {}
+  void replace_uses(const RegMap& reg_map) override {}
+  void replace_defs(const RegMap& reg_map) override {}
 };
 
 using Code = std::list<std::shared_ptr<Inst>>;
@@ -452,8 +452,8 @@ class Module {
 
 }  // namespace ASM
 
-inline std::ostream &operator<<(std::ostream &os, const ASM::Code &code) {
-  for (const auto &inst : code) {
+inline std::ostream& operator<<(std::ostream& os, const ASM::Code& code) {
+  for (const auto& inst : code) {
     if (auto label = std::dynamic_pointer_cast<ASM::Label>(inst)) {
       os << label->to_string() << std::endl;
     } else {

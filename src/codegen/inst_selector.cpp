@@ -7,7 +7,7 @@
 #include "codegen/inst_selector.hpp"
 
 void InstSelector::select(const IR::ModulePtr module) {
-  for (const auto &func : module->functions) {
+  for (const auto& func : module->functions) {
     select(func);
   }
 }
@@ -43,7 +43,7 @@ void InstSelector::selectFunction(const IR::FunctionPtr fn) {
 }
 
 void InstSelector::selectBody(const IR::BodyPtr body) {
-  for (auto &bb : body->bbs) {
+  for (auto& bb : body->bbs) {
     curr_bb = ASM::BasicBlock::create(bb->label->name);
     curr_fn->blocks.push_back(curr_bb);
     select(bb);
@@ -52,7 +52,7 @@ void InstSelector::selectBody(const IR::BodyPtr body) {
 
 void InstSelector::selectBasicBlock(const IR::BasicBlockPtr bb) {
   push_inst(ASM::Label::create(curr_fn->name + "." + bb->label->name));
-  for (auto &inst : bb->insts) {
+  for (auto& inst : bb->insts) {
     select(inst);
   }
 }

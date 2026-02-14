@@ -7,13 +7,13 @@
 
 class ASMEmitter {
  public:
-  ASMEmitter(bool use_venus = false, std::ostream &output = std::cout)
+  ASMEmitter(bool use_venus = false, std::ostream& output = std::cout)
       : use_venus(use_venus), output(output) {}
-  void emit(ASM::Module &mod);
+  void emit(ASM::Module& mod);
 
  private:
   bool use_venus;
-  std::ostream &output;
+  std::ostream& output;
 
   ASM::RegMap reg_map;
   void emit(const ASM::FunctionPtr func);

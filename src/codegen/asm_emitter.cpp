@@ -1,6 +1,6 @@
 #include "asm_emitter.hpp"
 
-void ASMEmitter::emit(ASM::Module &mod) {
+void ASMEmitter::emit(ASM::Module& mod) {
   // 添加 Venus 的 read 和 write 系统调用
   if (use_venus) {
     output << R"(
@@ -21,7 +21,7 @@ write:
 )";
   }
 
-  for (const auto &func : mod.functions) {
+  for (const auto& func : mod.functions) {
     emit(func);
   }
 }
@@ -47,7 +47,7 @@ void ASMEmitter::emit(const ASM::FunctionPtr func) {
 }
 
 void ASMEmitter::emit(const ASM::BasicBlockPtr block) {
-  for (const auto &inst : block->code) {
+  for (const auto& inst : block->code) {
     emit(inst);
   }
 }

@@ -2,8 +2,8 @@
 
 #include <set>
 
-void RegAllocator::allocate(ASM::Module &mod) {
-  for (auto &fn : mod.functions) {
+void RegAllocator::allocate(ASM::Module& mod) {
+  for (auto& fn : mod.functions) {
     allocate(fn);
   }
 }
