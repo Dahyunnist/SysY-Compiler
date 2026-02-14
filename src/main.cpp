@@ -5,8 +5,8 @@
 #include <string>
 
 #include "ast/tree.hpp"
-#include "semantic/type_checker.hpp"
 #include "common.hpp"
+#include "semantic/type_checker.hpp"
 
 extern int yydebug;  // 0: disable debug mode, 1: enable debug mode
 extern int yyparse();
