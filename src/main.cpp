@@ -5,8 +5,8 @@
 #include <string>
 
 #include "ast/tree.hpp"
-#include "ir/ir_translator.hpp"
 #include "common.hpp"
+#include "ir/ir_translator.hpp"
 #include "semantic/type_checker.hpp"
 
 extern int yydebug;  // 0: disable debug mode, 1: enable debug mode
@@ -82,7 +82,7 @@ int main(int argc, char** argv) {
                                    args.output_file);
         }
       }
-      std::ostream &output = args.output_file.empty() ? std::cout : output_file;
+      std::ostream& output = args.output_file.empty() ? std::cout : output_file;
 
       root->print_tree();
       std::cout << "Parse succeeded" << std::endl;

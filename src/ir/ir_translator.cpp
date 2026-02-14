@@ -33,7 +33,7 @@ IR::ValuePtr IRTranslator::translateExp(AST::NodePtr node) {
 }
 
 void IRTranslator::translateCompUnit(AST::CompUnitPtr node) {
-  for (auto &unit : node->units) {
+  for (auto& unit : node->units) {
     translate(unit);
   }
 }
@@ -64,13 +64,13 @@ void IRTranslator::translateFuncDef(AST::FuncDefPtr node) {
 }
 
 void IRTranslator::translateBlock(AST::BlockPtr node) {
-  for (auto &stmt : node->stmts) {
+  for (auto& stmt : node->stmts) {
     translate(stmt);
   }
 }
 
 void IRTranslator::translateVarDecl(AST::VarDeclPtr node) {
-  for (auto &def : node->defs) {
+  for (auto& def : node->defs) {
     translateVarDef(def);
   }
 }
