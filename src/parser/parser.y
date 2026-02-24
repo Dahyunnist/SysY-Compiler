@@ -40,8 +40,8 @@ inline std::string take_string(char *s) {
     AST::Node *node;
 }
 
-%define parse.error verbose
-%destructor { free($$); } <str_val>
+%error-verbose
+%destructor { free($$); } IDENT
 
 %start AstRoot
 %token ADD "+"
