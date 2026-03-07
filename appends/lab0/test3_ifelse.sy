@@ -1,0 +1,29 @@
+// Input: -4
+// Output: 5
+int main(){
+    int a = read();
+    if(!a){
+        if(a == 5){
+            write(1);
+        }
+        else{
+            if(a >= 3){
+                write(2);
+            }
+        }
+    }
+    else{
+        if(a <= -5){
+            write(3);
+        }
+        else{
+            if(a != -4){
+                write(4);
+            }
+            else{
+                write(5);
+            }
+        }
+    }
+    return 0;
+}
