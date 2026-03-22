@@ -42,9 +42,12 @@ using LValPtr = std::shared_ptr<LVal>;
 class LVal : public Node {
  public:
   std::string ident;
-#warning Have not support array yet
+// #warning Have not support array yet
+  std::vector<NodePtr> indices;
   LVal(std::string ident) : ident(ident) {}
+  void add_index(NodePtr index) { indices.push_back(index); }
   std::string to_string() override { return "LVal <ident: " + ident + ">"; }
+  std::vector<NodePtr> get_children() override { return indices; }
 };
 
 class UnaryExp;
@@ -129,8 +132,20 @@ using VarDefPtr = std::shared_ptr<VarDef>;
 class VarDef : public Node {
  public:
   std::string ident;
-  VarDef(std::string ident) : ident(std::move(ident)) {}
-  std::string to_string() override { return "VarDef <ident: " + ident + ">"; }
+  NodePtr init;
+  std::vector<int>* array_dims; 
+  VarDef(std::string ident, std::vector<int>* array_dims, NodePtr init) : ident(ident), array_dims(array_dims), init(init) {}
+  VarDef(std::string ident, std::vector<int>* array_dims) : ident(ident), array_dims(array_dims){}
+  VarDef(std::string ident, NodePtr init) : ident(ident), init(init) {}
+  VarDef(std::string ident) : ident(ident){}
+  std::string to_string() override { return "VarDef <ident: " + ident + ">" + ", array_dims = " + (array_dims ? std::to_string(array_dims->size()) : "0"); }
+  std::vector<NodePtr> get_children() override { 
+    std::vector<NodePtr> children;
+    if(init){
+      children.push_back(init);
+    } 
+    return children;
+  }
 };
 
 class VarDecl;
@@ -149,21 +164,61 @@ class VarDecl : public Node {
   }
 };
 
+class FuncFParam;
+using FuncFParamPtr = std::shared_ptr<FuncFParam>;
+class FuncFParam : public Node{
+public:
+  BasicType btype;
+  std::string ident;
+  bool is_array;
+  std::vector<int>* array_dims; // 对应parser.y里面的VarArrayDims
+  FuncFParam(BasicType type, std::string ident, bool is_array = false, std::vector<int>* array_dims = nullptr) : btype(type), ident(ident), is_array(is_array), array_dims(array_dims) {}
+  std::string to_string() override { return std::string("FuncFParam") + ", ident = " + ident + ", is_array = " + (is_array ? "true, array_dims = " : "false") + (array_dims ? std::to_string(array_dims->size() + 1) : ""); }
+};
+
+class FuncFParams;
+using FuncFParamsPtr = std::shared_ptr<FuncFParams>;
+class FuncFParams : public Node{
+public:
+  std::vector<FuncFParamPtr> params;
+  FuncFParams(FuncFParamPtr param) { add_param(param); }
+  void add_param(FuncFParamPtr param){ params.push_back(param); }
+  std::string to_string() override { return "FuncFParams"; }
+  std::vector<NodePtr> get_children() override {
+    std::vector<NodePtr> children;
+    children.reserve(params.size());
+    for (const auto& p : params){
+      children.push_back(p);
+    } 
+    return children; 
+  }
+};
+
 class FuncDef;
 using FuncDefPtr = std::shared_ptr<FuncDef>;
 class FuncDef : public Node {
  public:
   BasicType return_btype;
-  std::string name;
-#warning Have not support params yet
+  std::string name;  
+// #warning Have not support params yet
   BlockPtr block;
-  FuncDef(BasicType return_btype, std::string name, BlockPtr block)
-      : return_btype(return_btype), name(std::move(name)), block(block) {}
+  FuncFParamsPtr func_params;
+  FuncDef(BasicType return_btype, std::string name, BlockPtr block, FuncFParamsPtr func_params = nullptr)
+      : return_btype(return_btype), name(std::move(name)), block(block), func_params(func_params) {}
   std::string to_string() override {
     return "FuncDef <return_btype: " +
            std::string(type_to_string(return_btype)) + ", name: " + name + ">";
   }
-  std::vector<NodePtr> get_children() override { return {block}; }
+  std::vector<NodePtr> get_children() override {
+    std::vector<NodePtr> children;
+    if(func_params){
+      children.push_back(func_params);
+    } 
+    if(block){
+      children.push_back(block);
+    }
+    return children; 
+  }
 };
 
 class CompUnit;
@@ -177,7 +232,59 @@ class CompUnit : public Node {
   std::vector<NodePtr> get_children() override { return units; }
 };
 
-#warning More AST nodes are needed
+// #warning More AST nodes are needed
+
+
+class EmptyStmt;
+using EmptyStmtPtr = std::shared_ptr<EmptyStmt>;
+class EmptyStmt : public Node{
+public:
+  EmptyStmt() { }
+  std::string to_string() override { return "EmptyStmt"; }
+};
+
+class IfStmt;
+using IfStmtPtr = std::shared_ptr<IfStmt>;
+class IfStmt : public Node{
+public:
+  NodePtr cond, stmt, else_stmt;
+  IfStmt(NodePtr cond, NodePtr stmt, NodePtr else_stmt = nullptr) : cond(cond), stmt(stmt), else_stmt(else_stmt) {}
+  std::string to_string() override { return "IfStmt"; }
+  std::vector<NodePtr> get_children() override { 
+    std::vector<NodePtr> children;
+    if(cond){
+      children.push_back(cond);
+    } 
+    if(stmt){
+      children.push_back(stmt);
+    } 
+    if(else_stmt){
+      children.push_back(else_stmt);
+    }
+    return children;
+  }
+};
+
+class WhileStmt;
+using WhileStmtPtr = std::shared_ptr<WhileStmt>;
+class WhileStmt : public Node{
+public:
+  NodePtr cond, stmt;
+  WhileStmt(NodePtr cond, NodePtr stmt) : cond(cond), stmt(stmt) {}
+  std::string to_string() override { return "WhileStmt"; }
+  std::vector<NodePtr> get_children() override { return {cond, stmt}; }
+};
+
+class InitValList;
+using InitValListPtr = std::shared_ptr<InitValList>;
+class InitValList : public Node{
+public:
+  std::vector<NodePtr> vals;
+  InitValList(NodePtr val) { add_val(val); }
+  void add_val(NodePtr val){ vals.push_back(val); }
+  std::string to_string() override { return "InitValList"; }
+  std::vector<NodePtr> get_children() override { return vals; }
+};
 
 }  // namespace AST
 

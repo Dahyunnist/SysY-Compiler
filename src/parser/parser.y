@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 #include <iostream>
+#include <vector>
 #include "ast/tree.hpp"
 #define YYDEBUG 1
 void yyerror(const char *s);
@@ -38,12 +39,31 @@ inline std::string take_string(char *s) {
     char *str_val;
     UnaryOp op;
     AST::Node *node;
+    std::vector<int>* int_list; 
 }
 
 %error-verbose
 %destructor { free($$); } IDENT
-
+%type <int_list> VarArrayDims
 %start AstRoot
+%token LAND "&&"
+%token LOR "||"
+%token NOT "!"
+%token LT "<"
+%token GT ">"
+%token EQ "=="
+%token NE "!="
+%token LE "<="
+%token GE ">="
+%token MUL "*"
+%token DIV "/"
+%token MOD "%"
+%token VOID "void"
+%token IF "if"
+%token ELSE "else"
+%token WHILE "while"
+%token LBRACKET "["
+%token RBRACKET "]"
 %token ADD "+"
 %token SUB "-"
 %token ASSIGN "="
@@ -58,7 +78,7 @@ inline std::string take_string(char *s) {
 %token <str_val> IDENT
 %token <int_val> INTCONST
 
-%type <node> AstRoot CompUnit Decl VarDecl VarDefs VarDef FuncDef Block BlockItem BlockItems Stmt Exp LVal PrimaryExp IntConst UnaryExp FuncRParams MulExp AddExp
+%type <node> AstRoot CompUnit Decl VarDecl VarDefs VarDef FuncDef Block BlockItem BlockItems Stmt Exp LVal PrimaryExp IntConst UnaryExp FuncRParams MulExp AddExp Cond RelExp EqExp LAndExp LOrExp InitVal FuncFParams FuncFParam InitValList
 %type <op> UnaryOp
 
 %%
@@ -71,7 +91,10 @@ AstRoot : CompUnit { root = NodePtr($1); }
 
 CompUnit : FuncDef { $$ = new CompUnit(shared_cast<FuncDef>($1)); }
     | CompUnit FuncDef { static_cast<CompUnit*>($1)->add_unit(shared_cast<FuncDef>($2)); $$ = $1; }
+    | Decl { $$ = new CompUnit(NodePtr($1)); }
+    | CompUnit Decl { static_cast<CompUnit*>($1)->add_unit(NodePtr($2)); $$ = $1; }
     ;
+
 
 Decl : VarDecl { $$ = $1; }
     ;
@@ -87,6 +110,23 @@ VarDefs : VarDef { $$ = new VarDecl(shared_cast<VarDef>($1)); }
     ;
 
 VarDef : IDENT { $$ = new VarDef(take_string($1)); }
+    | IDENT "=" InitVal { $$ = new VarDef(take_string($1), NodePtr($3)); }
+    | IDENT VarArrayDims {$$ = new VarDef(take_string($1), $2); }
+    | IDENT VarArrayDims "=" InitVal { $$ = new VarDef(take_string($1), $2, NodePtr($4)); }
+    ;
+
+// VarArrayDims存储的是数组形参[]后面的维度信息，如果是int a[][4]，则array_dims存储的是{4}
+VarArrayDims : "[" INTCONST "]" { $$ = new std::vector<int>(); $$->push_back($2); }
+    | VarArrayDims "[" INTCONST "]" {$1->push_back($3); $$ = $1; }
+    ;
+
+InitVal : Exp { $$ = $1; }
+    | "{" "}" {$$ = nullptr; }
+    | "{" InitValList "}" { $$ = $2; }
+    ;
+
+InitValList : InitVal { $$ = new InitValList(NodePtr($1)); }
+    | InitValList "," InitVal {static_cast<InitValList*>(static_cast<Node*>($1))->add_val(NodePtr($3)); $$ = $1; }
     ;
 
 // 同样的，由于 union 中的类型不能是 std::shared_ptr
@@ -97,6 +137,18 @@ VarDef : IDENT { $$ = new VarDef(take_string($1)); }
 // 这里 shared_cast 是一个自定义的模板函数，用于将普通指针转换成 std::shared_ptr
 // 相当于 std::shared_ptr<T>(static_cast<T*>(ptr))
 FuncDef : "int" IDENT "(" ")" Block { $$ = new FuncDef(BasicType::Int, take_string($2), shared_cast<Block>($5)); }
+    | "int" IDENT "(" FuncFParams ")" Block { $$ = new FuncDef(BasicType::Int, take_string($2), shared_cast<Block>($6), shared_cast<FuncFParams>($4)); }
+    | "void" IDENT "(" ")" Block { $$ = new FuncDef(BasicType::Void, take_string($2), shared_cast<Block>($5)); }
+    | "void" IDENT "(" FuncFParams ")" Block { $$ = new FuncDef(BasicType::Void, take_string($2), shared_cast<Block>($6), shared_cast<FuncFParams>($4)); }
+    ;
+
+FuncFParams : FuncFParam{ $$ = new FuncFParams(shared_cast<FuncFParam>($1)); }
+    | FuncFParams "," FuncFParam { static_cast<FuncFParams*>(static_cast<Node*>($1))->add_param(shared_cast<FuncFParam>($3)); $$ = $1; }
+    ;
+
+FuncFParam : "int" IDENT { $$ = new FuncFParam(BasicType::Int, take_string($2)); }
+    | "int" IDENT "[" "]" { $$ = new FuncFParam(BasicType::Int, take_string($2), true); }
+    | "int" IDENT "[" "]" VarArrayDims { $$ = new FuncFParam(BasicType::Int, take_string($2), true, $5); }
     ;
 
 Block : "{" "}" { $$ = new Block(); }
@@ -113,17 +165,28 @@ BlockItem : Stmt { $$ = $1; }
 
 Stmt : LVal "=" Exp ";" { $$ = new AssignStmt(shared_cast<LVal>($1), NodePtr($3)); }
     | Exp ";" { $$ = $1; }
+    | ";" { $$ = new EmptyStmt(); }
+    | Block { $$ = $1; }
+    | "if" "(" Cond ")" Stmt { $$ = new IfStmt(NodePtr($3), NodePtr($5), nullptr); }
+    | "if" "(" Cond ")" Stmt "else" Stmt { $$ = new IfStmt(NodePtr($3), NodePtr($5), NodePtr($7)); }
+    | "while" "(" Cond ")" Stmt { $$ = new WhileStmt(NodePtr($3), NodePtr($5)); }
     | "return" Exp ";" { $$ = new ReturnStmt(NodePtr($2)); }
+    | "return" ";" { $$ = new ReturnStmt(); }
     ;
 
 Exp : AddExp { $$ = $1; }
     ;
 
+Cond : LOrExp { $$ = $1; }
+    ;
+
 LVal : IDENT { $$ = new LVal(take_string($1)); }
+    | LVal "[" Exp "]" { static_cast<LVal*>(static_cast<Node*>($1))->add_index(NodePtr($3)); $$ = $1; }
     ;
 
 PrimaryExp : LVal { $$ = $1; }
     | IntConst { $$ = $1; }
+    | "(" Exp ")" { $$ = $2;}
     ;
 
 IntConst : INTCONST { $$ = new IntConst($1); }
@@ -137,6 +200,7 @@ UnaryExp : PrimaryExp { $$ = $1; }
 
 UnaryOp : "+" { $$ = UnaryOp::Pos; }
     | "-" { $$ = UnaryOp::Neg; }
+    | "!" { $$ = UnaryOp::Not; }
     ;
 
 FuncRParams : Exp { $$ = new FuncCall(NodePtr($1)); }
@@ -144,10 +208,34 @@ FuncRParams : Exp { $$ = new FuncCall(NodePtr($1)); }
     ;
 
 MulExp : UnaryExp { $$ = $1; }
+    | MulExp "*" UnaryExp { $$ = new BinaryExp(BinaryOp::Mul, NodePtr($1), NodePtr($3)); }
+    | MulExp "/" UnaryExp { $$ = new BinaryExp(BinaryOp::Div, NodePtr($1), NodePtr($3)); }
+    | MulExp "%" UnaryExp { $$ = new BinaryExp(BinaryOp::Mod, NodePtr($1), NodePtr($3)); }
     ;
 
 AddExp : MulExp { $$ = $1; }
     | AddExp "+" MulExp { $$ = new BinaryExp(BinaryOp::Add, NodePtr($1), NodePtr($3)); }
+    | AddExp "-" MulExp { $$ = new BinaryExp(BinaryOp::Sub, NodePtr($1), NodePtr($3)); }
+    ;
+
+RelExp : AddExp { $$ = $1; }
+    | RelExp "<" AddExp { $$ = new BinaryExp(BinaryOp::Lt, NodePtr($1), NodePtr($3)); }
+    | RelExp ">" AddExp { $$ = new BinaryExp(BinaryOp::Gt, NodePtr($1), NodePtr($3)); }
+    | RelExp "<=" AddExp { $$ = new BinaryExp(BinaryOp::Le, NodePtr($1), NodePtr($3)); }
+    | RelExp ">=" AddExp { $$ = new BinaryExp(BinaryOp::Ge, NodePtr($1), NodePtr($3)); }
+    ;
+
+EqExp : RelExp { $$ = $1; }
+    | EqExp "==" RelExp { $$ = new BinaryExp(BinaryOp::Eq, NodePtr($1), NodePtr($3));}
+    | EqExp "!=" RelExp { $$ = new BinaryExp(BinaryOp::Ne, NodePtr($1), NodePtr($3));}
+    ;
+
+LAndExp : EqExp { $$ = $1; }
+    | LAndExp "&&" EqExp { $$ = new BinaryExp(BinaryOp::LAnd, NodePtr($1), NodePtr($3));}
+    ;
+
+LOrExp : LAndExp { $$ = $1; }
+    | LOrExp "||" LAndExp { $$ = new BinaryExp(BinaryOp::LOr, NodePtr($1), NodePtr($3));}
     ;
 
 %%

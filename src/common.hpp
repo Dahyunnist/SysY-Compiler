@@ -21,25 +21,49 @@ inline constexpr const char* type_to_string(BasicType type) {
 }
 
 // 二元运算符枚举
-enum class BinaryOp { Add, Sub };
+enum class BinaryOp { Add, Sub, Mul, Div, Mod, LAnd, LOr, Lt, Gt, Eq, Ne, Le, Ge};
 inline constexpr const char* op_to_string(BinaryOp op) {
   switch (op) {
     case BinaryOp::Add:
       return "+";
     case BinaryOp::Sub:
       return "-";
+    case BinaryOp::Mul:
+      return "*";
+    case BinaryOp::Div:
+      return "/";
+    case BinaryOp::Mod:
+      return "%";
+    case BinaryOp::LAnd:
+      return "&&";
+    case BinaryOp::LOr:
+      return "||";
+    case BinaryOp::Lt:
+      return "<";
+    case BinaryOp::Gt:
+      return ">";
+    case BinaryOp::Eq:
+      return "==";
+    case BinaryOp::Ne:
+      return "!=";
+    case BinaryOp::Le:
+      return "<=";
+    case BinaryOp::Ge:
+      return ">=";
   }
   return "unknown";
 }
 
 // 一元运算符枚举
-enum class UnaryOp { Pos, Neg };
+enum class UnaryOp { Pos, Neg, Not };
 inline constexpr const char* op_to_string(UnaryOp op) {
   switch (op) {
     case UnaryOp::Pos:
       return "+";
     case UnaryOp::Neg:
       return "-";
+    case UnaryOp::Not:
+      return "!";
   }
   return "unknown";
 }
