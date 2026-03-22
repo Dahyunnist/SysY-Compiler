@@ -87,6 +87,18 @@ inline bool type_of(const std::shared_ptr<U>& node) {
 enum class ErrorCode {
   OK = 0,
   SyntaxError = 1,
+  NotAssignable = 2,
+  ExcessInitializers = 3,
+  IncompatibleConversion = 4,
+  InvalidOperands = 5,
+  NotSubscriptable = 6,
+  ReturnMismatch = 7,
+  NotIntegerSubscript = 8,
+  NotCallable = 9,
+  Undeclared = 10,
+  Redefinition = 11,
+  InvalidInitializer = 12,
+  ArityMismatch = 13,
 };
 
 inline constexpr const char* error_to_string(ErrorCode code) {
@@ -95,6 +107,30 @@ inline constexpr const char* error_to_string(ErrorCode code) {
       return "OK";
     case ErrorCode::SyntaxError:
       return "Syntax Error";
+    case ErrorCode::NotAssignable:
+      return "Not Assignable";
+    case ErrorCode::ExcessInitializers:
+      return "Excess Initializers";
+    case ErrorCode::IncompatibleConversion:
+      return "Incompatible Conversion";
+    case ErrorCode::InvalidOperands:
+      return "Invalid Operands";
+    case ErrorCode::NotSubscriptable:
+      return "Not Subscriptable";
+    case ErrorCode::ReturnMismatch:
+      return "Return Mismatch";
+    case ErrorCode::NotIntegerSubscript:
+      return "Not Integer Subscript";
+    case ErrorCode::NotCallable:
+      return "Not Callable";
+    case ErrorCode::Undeclared:
+      return "Undeclared";
+    case ErrorCode::Redefinition:
+      return "Redefinition";
+    case ErrorCode::InvalidInitializer:
+      return "Invalid Initializer";
+    case ErrorCode::ArityMismatch:
+      return "Arity Mismatch";
   }
   return "Unknown Error";
 }
