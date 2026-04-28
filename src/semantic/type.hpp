@@ -37,10 +37,32 @@ class PrimitiveType : public Type {
 };
 
 inline const TypePtr PrimitiveType::Int = PrimitiveType::create(BasicType::Int);
-inline const TypePtr PrimitiveType::Void =
-    PrimitiveType::create(BasicType::Void);
+inline const TypePtr PrimitiveType::Void = PrimitiveType::create(BasicType::Void);
 
-#warning Not implemented: ArrayType
+// #warning Not implemented: ArrayType
+class ArrayType;
+using ArrayTypePtr = std::shared_ptr<ArrayType>;
+class ArrayType : public Type{
+  public:
+    TypePtr element_type; // 数组元素类型
+    std::vector<int> dims; //记录数组各维度信息，函数形参数组第一维记为-1
+
+    ArrayType(TypePtr element_type, std::vector<int> dims) : element_type(element_type), dims(dims){}
+
+    static ArrayTypePtr create(TypePtr element_type, std::vector<int> dims) {
+      return std::make_shared<ArrayType>(element_type, dims);
+    }
+
+    bool compatible(const TypePtr& other) const override;
+
+    std::string to_string() const override{
+      std::string result = element_type->to_string();
+      for(int dim : dims){
+        result += "[" + (dim == -1 ? "unknown" : std::to_string(dim)) + "]";
+      }
+      return result;
+    }
+};
 
 class FuncType;
 using FuncTypePtr = std::shared_ptr<FuncType>;

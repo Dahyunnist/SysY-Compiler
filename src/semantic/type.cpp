@@ -20,3 +20,29 @@ bool FuncType::compatible(const TypePtr& other) const {
   }
   return true;
 }
+
+bool ArrayType::compatible(const TypePtr& other) const {
+  auto other_type = std::dynamic_pointer_cast<ArrayType>(other);
+  // 比较元素类型和维数
+  if (!other_type || !element_type->compatible(other_type->element_type) || dims.size() != other_type->dims.size()){
+    return false;
+  }
+  // 比较每一维大小
+  for(size_t i = 0; i < dims.size(); i++){
+    if(dims[i] != other_type->dims[i]){
+      if((dims[i] == -1 || other_type->dims[i] == -1)){
+        if(i == 0){
+          // 形参第一维允许未定
+          continue;
+        }
+        else{
+          return false;
+        }
+      }
+      else{
+        return false;
+      }
+    }
+  }
+  return true;
+}

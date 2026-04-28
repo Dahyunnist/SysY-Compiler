@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 #ifndef AST_TREE_HPP
 #define AST_TREE_HPP
 
@@ -8,6 +7,7 @@
 #include <vector>
 
 #include "common.hpp"
+#include "semantic/symbol_table.hpp"
 
 extern int yylineno;
 
@@ -45,6 +45,7 @@ class LVal : public Node {
   std::string ident;
 // #warning Have not support array yet
   std::vector<NodePtr> indices;
+  SymbolPtr symbol;
   LVal(std::string ident) : ident(ident) {}
   void add_index(NodePtr index) { indices.push_back(index); }
   std::string to_string() override { return "LVal <ident: " + ident + ">"; }
@@ -85,6 +86,7 @@ class FuncCall : public Node {
  public:
   std::string name;
   std::vector<NodePtr> args;
+  SymbolPtr symbol;
   FuncCall(std::string name) : name(std::move(name)) {}
   FuncCall(NodePtr exp) { add_arg(exp); }
   void add_arg(NodePtr exp) { args.push_back(exp); }
@@ -135,6 +137,7 @@ class VarDef : public Node {
   std::string ident;
   NodePtr init;
   std::vector<int>* array_dims; 
+  SymbolPtr symbol;
   VarDef(std::string ident, std::vector<int>* array_dims, NodePtr init) : ident(ident), array_dims(array_dims), init(init) {}
   VarDef(std::string ident, std::vector<int>* array_dims) : ident(ident), array_dims(array_dims){}
   VarDef(std::string ident, NodePtr init) : ident(ident), init(init) {}
@@ -173,6 +176,7 @@ public:
   std::string ident;
   bool is_array;
   std::vector<int>* array_dims; // 对应parser.y里面的VarArrayDims
+  SymbolPtr symbol;
   FuncFParam(BasicType type, std::string ident, bool is_array = false, std::vector<int>* array_dims = nullptr) : btype(type), ident(ident), is_array(is_array), array_dims(array_dims) {}
   std::string to_string() override { return std::string("FuncFParam") + ", ident = " + ident + ", is_array = " + (is_array ? "true, array_dims = " : "false") + (array_dims ? std::to_string(array_dims->size() + 1) : ""); }
 };
@@ -204,6 +208,7 @@ class FuncDef : public Node {
 // #warning Have not support params yet
   BlockPtr block;
   FuncFParamsPtr func_params;
+  SymbolPtr symbol;
   FuncDef(BasicType return_btype, std::string name, BlockPtr block, FuncFParamsPtr func_params = nullptr)
       : return_btype(return_btype), name(std::move(name)), block(block), func_params(func_params) {}
   std::string to_string() override {
@@ -284,7 +289,16 @@ public:
   InitValList(NodePtr val) { add_val(val); }
   void add_val(NodePtr val){ vals.push_back(val); }
   std::string to_string() override { return "InitValList"; }
-  std::vector<NodePtr> get_children() override { return vals; }
+  std::vector<NodePtr> get_children() override {
+    std::vector<NodePtr> children;
+    children.reserve(vals.size());
+    for (const auto& v : vals) {
+      if (v) {
+        children.push_back(v);
+      }
+    }
+    return children;
+  }
 };
 
 }  // namespace AST
