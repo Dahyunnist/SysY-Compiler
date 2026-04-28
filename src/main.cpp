@@ -6,6 +6,7 @@
 
 #include "ast/tree.hpp"
 #include "common.hpp"
+#include "ir/ir_translator.hpp"
 #include "semantic/type_checker.hpp"
 
 extern int yydebug;  // 0: disable debug mode, 1: enable debug mode
@@ -73,12 +74,32 @@ int main(int argc, char** argv) {
     fclose(yyin);
 
     if (root) {
+      std::ofstream output_file;
+      if (!args.output_file.empty()) {
+        output_file.open(args.output_file);
+        if (!output_file.is_open()) {
+          throw std::runtime_error("Cannot open output file: " +
+                                   args.output_file);
+        }
+      }
+      std::ostream& output = args.output_file.empty() ? std::cout : output_file;
+
       root->print_tree();
       std::cout << "Parse succeeded" << std::endl;
 
       auto type_checker = TypeChecker();
       type_checker.check(root);
       std::cout << "Semantic check passed" << std::endl;
+
+      auto ir_translator = IRTranslator();
+      ir_translator.translate(root);
+      auto ir = ir_translator.get_module();
+      std::cout << "IR generated" << std::endl;
+
+      if (args.output_ir) {
+        output << ir;
+        return 0;
+      }
     }
 
     return 0;

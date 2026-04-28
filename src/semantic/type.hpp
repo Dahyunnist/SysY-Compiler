@@ -34,6 +34,7 @@ class PrimitiveType : public Type {
 
   static const TypePtr Int;
   static const TypePtr Void;
+  static const TypePtr Unit;
 };
 
 inline const TypePtr PrimitiveType::Int = PrimitiveType::create(BasicType::Int);

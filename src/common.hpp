@@ -13,9 +13,12 @@ inline constexpr const char* type_to_string(BasicType type) {
     case BasicType::Unknown:
       return "unknown";
     case BasicType::Int:
-      return "int";
+      return "i32";
+    // In Accipit, use Unit instead of Void
     case BasicType::Void:
       return "void";
+    case BasicType::Unit:
+      return "()";
   }
   return "unknown";
 }
