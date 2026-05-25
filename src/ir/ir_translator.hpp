@@ -3,6 +3,8 @@
 
 #include <memory>
 #include <vector>
+#include <unordered_map>
+#include <string>
 
 #include "ast/tree.hpp"
 #include "ir/ir.hpp"
@@ -16,6 +18,7 @@ class IRTranslator {
   IR::ModulePtr get_module() { return module; }
 
  private:
+  int label_count = 0;
   int temp_count = 0;
   // 用来存储翻译出来的所有 IR
   IR::ModulePtr module = IR::Module::create();
@@ -40,11 +43,18 @@ class IRTranslator {
   void translateVarDef(AST::VarDefPtr node);
   void translateAssignStmt(AST::AssignStmtPtr node);
   void translateReturnStmt(AST::ReturnStmtPtr node);
-  IR::ValuePtr translateLVal(AST::LValPtr node);
+  void translateIfStmt(AST::IfStmtPtr node);
+  void translateWhileStmt(AST::WhileStmtPtr node);
+  void translateEmptyStmt(AST::EmptyStmtPtr node);
+  void translateGlobalVarDef(AST::VarDefPtr node, BasicType btype = BasicType::Int);
+  // IR::ValuePtr translateLVal(AST::LValPtr node);
+  IR::ValuePtr translateLVal(AST::LValPtr node, bool want_addr = false);
   IR::ValuePtr translateBinaryExp(AST::BinaryExpPtr node);
   IR::ValuePtr translateUnaryExp(AST::UnaryExpPtr node);
   IR::ValuePtr translateFuncCall(AST::FuncCallPtr node);
   IR::ValuePtr translateIntConst(AST::IntConstPtr node);
+
+  void translateCond(AST::NodePtr cond, IR::IdPtr true_label, IR::IdPtr false_label);
 
   /// @brief 将一个 IR 节点加入当前基本块尾部
   /// @param node 要插入的 IR 节点
@@ -80,9 +90,78 @@ class IRTranslator {
   /// @param ident 变量名
   /// @return 新建的局部变量地址
   inline IR::IdPtr mk_var_addr(std::string ident) {
+    for (char& c : ident) {
+      if (c == '@') c = '_';
+    }
     auto id = IR::Id::create(ident + ".addr", IR::IdType::LOCAL);
     return id;
   }
+
+  /// @brief 新建一个基本块的标签
+  /// @param 
+  /// @return 新建的基本块标签地址
+  inline IR::IdPtr new_label(){
+    return IR::Id::create("L" + std::to_string(label_count++), IR::IdType::LOCAL);
+  }
+
+  /// @brief 当前块末尾 Jmp + 连边
+  /// @param 当前块target
+  /// @return 
+  inline void finish_bb_with_jmp(IR::IdPtr target) {
+    if (bb_table.find(target) == bb_table.end()) {
+      push_bb(target);
+    }
+    push_inst(IR::Jmp::create(target));
+    add_bb_edge(current_bb, bb_table[target]);
+  }
+
+  inline bool bb_has_terminator(const IR::BasicBlockPtr& bb) {
+    if (bb->insts.empty()) return false;
+    auto last = bb->insts.back();
+    return std::dynamic_pointer_cast<IR::Branch>(last) ||
+           std::dynamic_pointer_cast<IR::Jmp>(last) ||
+           std::dynamic_pointer_cast<IR::Return>(last);
+  }
+
+
+  /// @brief 全局 name，局部 %unique.addr
+  /// @param 符号sym
+  /// @return 
+  inline IR::IdPtr lookup_addr(const SymbolPtr& sym){
+    if(sym->is_global){
+      return IR::Id::create(sym->unique_name, IR::IdType::GLOBAL);
+    }
+    return mk_var_addr(sym->unique_name);
+  }
+
+  /// @brief 全局 name，局部 %unique.addr
+  /// @param 符号sym
+  /// @return 
+  inline int array_elem_count(const std::vector<int>& dims){
+    int n = 1;
+    for(int dim : dims){
+      if(dim > 0){
+        n *= dim;
+      }
+    }
+    return n;
+  }
+
+  void ensure_bb_has_terminator(); // 函数体译完：无 terminator 则 jmp exit
+
+  std::string accipit_param_type(const TypePtr& t);  // i32 / i32*
+
+  size_t emit_array_init(IR::IdPtr base, const std::vector<int>& dims, AST::NodePtr init, size_t flat_index = 0);  // InitValList 展平
+
+  struct SubarrayChoice { size_t dim_index; size_t block_size; };
+  SubarrayChoice pick_subarray_block(size_t filled, const std::vector<int>& dims, size_t dim_begin) const;
+  void store_init_scalar(IR::IdPtr base, const std::vector<int>& dims, size_t flat_index, IR::ValuePtr val);
+  void fill_array_init_list(IR::IdPtr base, const std::vector<int>& dims, AST::NodePtr init,
+                            size_t dim_begin, size_t block_size, size_t& filled);
+  void fill_global_init_list(AST::NodePtr init, const std::vector<int>& dims,
+                             size_t dim_begin, size_t block_size, size_t& filled,
+                             std::vector<IR::ValuePtr>& out);
+
 };
 
 #endif  // IR_IR_TRANSLATOR_HPP

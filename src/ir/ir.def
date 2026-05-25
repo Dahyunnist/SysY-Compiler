@@ -6,6 +6,6 @@
 IRDefine(Id) IRDefine(Const) IRDefine(Value) IRDefine(BinExpr) IRDefine(Call)
     IRDefine(Alloc) IRDefine(Load) IRDefine(Store) IRDefine(Return)
         IRDefine(Jmp) IRDefine(BasicBlock) IRDefine(Body) IRDefine(Function)
-            IRDefine(Module)
+            IRDefine(Module) IRDefine(Branch) IRDefine(Offset) IRDefine(Global)
 
 #undef IRDefine

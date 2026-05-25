@@ -5,6 +5,8 @@
 #include <list>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "common.hpp"
 
@@ -65,7 +67,18 @@ class Const : public Node {
   static ConstPtr unit_const;
   static ConstPtr none_const;
 
-  std::string to_string() const override { return std::to_string(value); }
+  // std::string to_string() const override { return std::to_string(value); }
+  std::string to_string() const override {
+    switch (const_type) {
+      case ConstType::INT:
+        return std::to_string(value);
+      case ConstType::Unit:
+        return "()";
+      case ConstType::None:
+        return "none";
+    }
+    return std::to_string(value);
+  }
 };
 
 inline ConstPtr Const::unit_const = std::make_shared<Const>(ConstType::Unit);
@@ -122,6 +135,24 @@ inline std::string op2string(BinaryOp op) {
       return "add";
     case BinaryOp::Sub:
       return "sub";
+    case BinaryOp::Mul:
+      return "mul";
+    case BinaryOp::Div:
+      return "div";
+    case BinaryOp::Mod:
+      return "rem";
+    case BinaryOp::Eq:
+      return "eq";
+    case BinaryOp::Ne:
+      return "ne";
+    case BinaryOp::Gt:
+      return "gt";
+    case BinaryOp::Ge:
+      return "ge";
+    case BinaryOp::Lt:
+      return "lt";
+    case BinaryOp::Le:
+      return "le";
   }
 }
 
@@ -287,6 +318,16 @@ class Body : public Node {
   }
 };
 
+struct FuncParam{
+  IdPtr id;
+  std::string type;
+};
+
+inline std::string ir_type_to_string(BasicType type) {
+  if (type == BasicType::Void) return "()";
+  return type_to_string(type);
+}
+
 class Function : public Node {
  public:
   IdPtr id;
@@ -294,6 +335,7 @@ class Function : public Node {
   std::list<NodePtr> allocs;
   std::vector<IdPtr> temps;
   BodyPtr body;
+  std::vector<FuncParam> params;
 
   Function(IdPtr id, BasicType return_type)
       : id(id), return_type(return_type), body(Body::create()) {}
@@ -302,8 +344,16 @@ class Function : public Node {
   }
 
   std::string to_string() const override {
-    std::string func_str = "fn " + id->to_string() + "() -> ";
-    func_str += type_to_string(return_type);
+    std::string func_str = "fn " + id->to_string() + "(";
+    if(!params.empty()){
+      func_str += params[0].id->to_string() + ": " + params[0].type;
+      for(size_t i = 1; i < params.size(); ++i){
+        func_str += ", " + params[i].id->to_string() + ": " + params[i].type;
+      }
+    }
+    func_str += ") -> ";
+    // func_str += type_to_string(return_type);
+    func_str += ir_type_to_string(return_type);
     func_str += "{\n";
     func_str += body->to_string();
     func_str += "}\n";
@@ -311,22 +361,102 @@ class Function : public Node {
   }
 };
 
-class Module : public Node {
- public:
-  std::vector<FunctionPtr> functions;
 
-  Module(std::vector<FunctionPtr> functions) : functions(functions) {}
-  Module() = default;
-  static ModulePtr create() { return std::make_shared<Module>(); }
 
-  std::string to_string() const override {
-    std::string module_str;
-    for (const auto& func : functions) {
-      module_str += func->to_string();
+class Branch : public Node{
+  public:
+    ValuePtr cond;
+    IdPtr true_label, false_label;
+    
+    Branch(ValuePtr cond, IdPtr true_label, IdPtr false_label) : cond(std::move(cond)), true_label(std::move(true_label)), false_label(std::move(false_label)){}
+    static BranchPtr create(ValuePtr cond, IdPtr true_label, IdPtr false_label){
+      return std::make_shared<Branch>(std::move(cond), std::move(true_label), std::move(false_label));
     }
-    return module_str;
-  }
+    
+    std::string to_string() const override{
+      return "br " + cond->to_string() + ", label " + true_label->to_string() + ", label " + false_label->to_string();
+    }
 };
+
+class Global : public Node{
+  public:
+    IdPtr name;
+    BasicType element_type;
+    int length;
+    std::vector<ValuePtr> inits;
+
+    Global(IdPtr name, BasicType element_type, int length, std::vector<ValuePtr> inits = {}) : name(std::move(name)), element_type(element_type), length(length), inits(std::move(inits)) {}
+
+    static GlobalPtr create(IdPtr name, BasicType element_type, int length, std::vector<ValuePtr> inits = {}){
+      return std::make_shared<Global>(std::move(name), element_type, length, std::move(inits));
+    }
+
+    std::string to_string() const override{
+      std::string str = name->to_string() + " : region " + type_to_string(element_type) + ", " + std::to_string(length);
+      if(!inits.empty()){
+        str += " = [" + inits[0]->to_string();
+        for(size_t i = 1; i < inits.size(); ++i){
+          str += ", " + inits[i]->to_string();
+        }
+        str += "]";
+      }
+      return str + "\n";
+    }
+};
+
+class Module : public Node {
+  public:
+   std::vector<GlobalPtr> globals;
+   std::vector<FunctionPtr> functions;
+ 
+   Module(std::vector<FunctionPtr> functions) : functions(functions) {}
+   Module() = default;
+   static ModulePtr create() { return std::make_shared<Module>(); }
+ 
+   std::string to_string() const override {
+     std::string module_str;
+     for (const auto& g : globals) {
+       module_str += g->to_string();
+     }
+     for (const auto& func : functions) {
+       module_str += func->to_string();
+     }
+     return module_str;
+   }
+ };
+
+struct OffsetDim{
+  ValuePtr index;
+  bool has_size = true;
+  int size = 0;
+
+  OffsetDim(ValuePtr index, int size) : index(std::move(index)), has_size(true), size(size){}
+
+  OffsetDim(ValuePtr index) : index(std::move(index)), has_size(false){}
+};
+// let %addr = offset type, %array, [%a < 3], [%b < 4], [%c < 5]
+class Offset : public Node{
+  public:
+    IdPtr recv;
+    BasicType element_type;
+    IdPtr base;
+    std::vector<OffsetDim> dims;
+
+    Offset(IdPtr recv, BasicType element_type, IdPtr base, std::vector<OffsetDim> dims) : recv(std::move(recv)), element_type(element_type), base(std::move(base)), dims(std::move(dims)){}
+    static OffsetPtr create(IdPtr recv, BasicType element_type, IdPtr base, std::vector<OffsetDim> dims){
+      return std::make_shared<Offset>(std::move(recv), element_type, std::move(base), std::move(dims));
+    }
+    std::string to_string() const override{
+      std::string str = "let " + recv->to_string() + " = offset " + type_to_string(element_type) + ", " + base->to_string();
+      for(const auto& dim : dims){
+        str += ", [" + dim.index->to_string() + " < ";
+        str += dim.has_size ? std::to_string(dim.size) : "none";
+        str += "]";
+      }
+      return str;
+    }
+};
+
 
 inline std::ostream& operator<<(std::ostream& os, const IR::ModulePtr module) {
   os << module->to_string();
