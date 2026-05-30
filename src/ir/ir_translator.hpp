@@ -1,6 +1,7 @@
 #ifndef IR_IR_TRANSLATOR_HPP
 #define IR_IR_TRANSLATOR_HPP
 
+#include <climits>
 #include <memory>
 #include <vector>
 #include <unordered_map>
@@ -141,13 +142,16 @@ class IRTranslator {
   /// @param 符号sym
   /// @return 
   inline int array_elem_count(const std::vector<int>& dims){
-    int n = 1;
+    long long n = 1;
     for(int dim : dims){
       if(dim > 0){
         n *= dim;
       }
     }
-    return n;
+    if(n <= 0 || n > INT_MAX){
+      return -1;
+    }
+    return static_cast<int>(n);
   }
 
   void ensure_bb_has_terminator(); // 函数体译完：无 terminator 则 jmp exit

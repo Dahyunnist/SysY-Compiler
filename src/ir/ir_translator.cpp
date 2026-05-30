@@ -60,9 +60,9 @@ void IRTranslator::translateGlobalVarDef(AST::VarDefPtr node) {
   // 全局数组变量
   if (node->array_dims){
     len = array_elem_count(*node->array_dims);
-    // 先全部初始化为0
-    inits.assign(len, IR::Value::create(0));
+    ASSERT(len > 0, "invalid global array size");
     if (node->init){
+      inits.assign(len, IR::Value::create(0));
       size_t filled = 0;
       fill_global_init_list(node->init, *node->array_dims, 0, static_cast<size_t>(len), filled, inits);
     }
@@ -153,12 +153,11 @@ void IRTranslator::translateVarDef(AST::VarDefPtr node) {
     return;
   }
   int n = array_elem_count(*node->array_dims);
+  ASSERT(n > 0, "invalid local array size");
   current_fn->allocs.push_back(IR::Alloc::create(var_addr, BasicType::Int, n));
   if (node->init) {
     size_t filled = 0;
     fill_array_init_list(var_addr, *node->array_dims, node->init, 0, static_cast<size_t>(n), filled);
-  } else {
-    emit_zero_fill_range(var_addr, *node->array_dims, 0, static_cast<size_t>(n));
   }
     
 // 为了实现数组，你需要进一步完善这个函数
@@ -342,6 +341,7 @@ IRTranslator::SubarrayChoice IRTranslator::pick_subarray_block(size_t filled, co
 
 void IRTranslator::store_init_scalar_at(IR::IdPtr base, const std::vector<int>& dims, IR::ValuePtr flat_index, IR::ValuePtr val) {
   int total = array_elem_count(dims);
+  ASSERT(total > 0, "invalid array size in store_init_scalar_at");
   auto recv = new_temp();
   std::vector<IR::OffsetDim> offset_dims;
   offset_dims.emplace_back(std::move(flat_index), total);
@@ -383,8 +383,10 @@ void IRTranslator::emit_zero_fill_range(IR::IdPtr base, const std::vector<int>& 
   auto idx = new_temp();
   push_inst(IR::Load::create(idx, idx_addr));
   auto cmp = new_temp();
+  int end = static_cast<int>(begin + count);
+  ASSERT(end > 0 && static_cast<size_t>(end) == begin + count, "zero fill range overflow");
   push_inst(IR::BinExpr::create(cmp, BinaryOp::Lt, IR::Value::create(idx),
-                                IR::Value::create(static_cast<int>(begin + count))));
+                                IR::Value::create(end)));
   push_inst(IR::Branch::create(IR::Value::create(cmp), l_body, l_end));
   add_bb_edge(current_bb, bb_table[l_body]);
   add_bb_edge(current_bb, bb_table[l_end]);
@@ -538,7 +540,9 @@ void IRTranslator::translateWhileStmt(AST::WhileStmtPtr node) {
   push_bb(l_body);
   push_bb(l_exit);
 
-  finish_bb_with_jmp(l_cond);
+  if (!bb_has_terminator(current_bb)) {
+    finish_bb_with_jmp(l_cond);
+  }
 
   current_bb = bb_table[l_cond];
   translateCond(node->cond, l_body, l_exit);
