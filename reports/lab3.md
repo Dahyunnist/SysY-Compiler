@@ -39,3 +39,4 @@
 1. 在本次实验中，本人使用了cursor的AI问答功能来辅助完成实验，具体使用情况如下：
     - 使用AI问答辅助理解实验内容和要求：![](./appends/lab3/1.png) ![](./appends/lab3/2.png)
     - 编写程序后在编译和测试时针对个人思考困难的问题向AI提问：![](./appends/lab3/4.png) ![](./appends/lab3/3.png)
+    - 在未能通过hidden test时，向cursor问答寻求帮助，并在其指导下编写了`ir_translator.cpp`中的`emit_zero_fill_range`函数（将大数组初始化循环填零的逻辑改为while循环填零，避免运行超时）：![](./appends/lab3/5.png)
