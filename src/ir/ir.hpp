@@ -53,7 +53,11 @@ class Id : public Node {
   }
 };
 
-enum class ConstType { INT, None, Unit };
+enum class ConstType { 
+  INT, 
+  None, 
+  Unit 
+};
 
 class Const : public Node {
  public:
@@ -95,9 +99,10 @@ class Value : public Node {
   static const ValuePtr unit_value;
 
   Value(NodePtr value) : value(value) {
-    if (std::dynamic_pointer_cast<Id>(value)) {
+    if (std::dynamic_pointer_cast<Id>(value)){
       value_type = ValueType::Id;
-    } else {
+    } 
+    else{
       value_type = ValueType::Const;
     }
   }
@@ -110,15 +115,23 @@ class Value : public Node {
     value_type = ValueType::Id;
   }
 
-  Value(IdPtr id) : value(id) { value_type = ValueType::Id; }
+  Value(IdPtr id) : value(id) { 
+    value_type = ValueType::Id; 
+  }
 
-  Value(ConstPtr constant) : value(constant) { value_type = ValueType::Const; }
+  Value(ConstPtr constant) : value(constant) { 
+    value_type = ValueType::Const; 
+  }
 
-  static ValuePtr create(int value) { return std::make_shared<Value>(value); }
+  static ValuePtr create(int value) { 
+    return std::make_shared<Value>(value); 
+  }
   static ValuePtr create(std::string name) {
     return std::make_shared<Value>(name);
   }
-  static ValuePtr create(IdPtr id) { return std::make_shared<Value>(id); }
+  static ValuePtr create(IdPtr id) { 
+    return std::make_shared<Value>(id); 
+  }
   static ValuePtr create(ConstPtr constant) {
     return std::make_shared<Value>(constant);
   }
@@ -162,17 +175,14 @@ class BinExpr : public Node {
   BinaryOp op;
   ValuePtr lhs, rhs;
 
-  BinExpr(IdPtr recv, BinaryOp op, ValuePtr lhs, ValuePtr rhs)
-      : recv(recv), op(op), lhs(lhs), rhs(rhs) {}
+  BinExpr(IdPtr recv, BinaryOp op, ValuePtr lhs, ValuePtr rhs) : recv(recv), op(op), lhs(lhs), rhs(rhs) {}
 
-  static BinExprPtr create(IdPtr recv, BinaryOp op, ValuePtr lhs,
-                           ValuePtr rhs) {
+  static BinExprPtr create(IdPtr recv, BinaryOp op, ValuePtr lhs, ValuePtr rhs) {
     return std::make_shared<BinExpr>(recv, op, lhs, rhs);
   }
 
   std::string to_string() const override {
-    return "let " + recv->to_string() + " = " + op2string(op) + " " +
-           lhs->to_string() + ", " + rhs->to_string();
+    return "let " + recv->to_string() + " = " + op2string(op) + " " + lhs->to_string() + ", " + rhs->to_string();
   }
 };
 
@@ -240,16 +250,14 @@ class Store : public Node {
   ValuePtr value;
   IdPtr id;
 
-  Store(IdPtr recv, ValuePtr value, IdPtr id)
-      : recv(recv), value(value), id(id) {}
+  Store(IdPtr recv, ValuePtr value, IdPtr id) : recv(recv), value(value), id(id) {}
 
   static StorePtr create(IdPtr recv, ValuePtr value, IdPtr id) {
     return std::make_shared<Store>(recv, value, id);
   }
 
   std::string to_string() const override {
-    return "let " + recv->to_string() + " = store " + value->to_string() +
-           ", " + id->to_string();
+    return "let " + recv->to_string() + " = store " + value->to_string() + ", " + id->to_string();
   }
 };
 
@@ -323,6 +331,7 @@ struct FuncParam{
   std::string type;
 };
 
+// void函数在Accipit中返回用“()”表示而不是BasicType中的“void”，因此需要做特判
 inline std::string ir_type_to_string(BasicType type) {
   if (type == BasicType::Void) return "()";
   return type_to_string(type);
@@ -332,13 +341,14 @@ class Function : public Node {
  public:
   IdPtr id;
   BasicType return_type;
+  // 收集分配空间的指令，在函数开头一次性插入
   std::list<NodePtr> allocs;
+  // 提前记录函数里的所有临时变量
   std::vector<IdPtr> temps;
   BodyPtr body;
   std::vector<FuncParam> params;
 
-  Function(IdPtr id, BasicType return_type)
-      : id(id), return_type(return_type), body(Body::create()) {}
+  Function(IdPtr id, BasicType return_type) : id(id), return_type(return_type), body(Body::create()) {}
   static FunctionPtr create(IdPtr id, BasicType return_type) {
     return std::make_shared<Function>(id, return_type);
   }
@@ -378,6 +388,7 @@ class Branch : public Node{
     }
 };
 
+// 全局变量定义
 class Global : public Node{
   public:
     IdPtr name;
@@ -425,15 +436,16 @@ class Module : public Node {
    }
  };
 
+
+//  数组每一维的具体信息，对应形参和实际函数两种情况
 struct OffsetDim{
   ValuePtr index;
   bool has_size = true;
   int size = 0;
-
   OffsetDim(ValuePtr index, int size) : index(std::move(index)), has_size(true), size(size){}
-
   OffsetDim(ValuePtr index) : index(std::move(index)), has_size(false){}
 };
+
 // let %addr = offset type, %array, [%a < 3], [%b < 4], [%c < 5]
 class Offset : public Node{
   public:

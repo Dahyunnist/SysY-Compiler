@@ -38,9 +38,10 @@ IR::ValuePtr IRTranslator::translateExp(AST::NodePtr node) {
 
 void IRTranslator::translateCompUnit(AST::CompUnitPtr node) {
   for (auto& unit : node->units) {
+    // CompUnit下挂载的一级VarDecl即为全局变量，提前特判处理，避免和后面函数内部变量对应的translateVarDef混淆
     if(auto decl = std::dynamic_pointer_cast<AST::VarDecl>(unit)){
       for(auto& def : decl->defs){
-        translateGlobalVarDef(def, decl->btype);
+        translateGlobalVarDef(def);
       }
     }
     else{
@@ -49,42 +50,30 @@ void IRTranslator::translateCompUnit(AST::CompUnitPtr node) {
   }
 }
 
-namespace {
 
-  IR::ValuePtr global_scalar_value(AST::NodePtr val) {
-    if (auto c = std::dynamic_pointer_cast<AST::IntConst>(val)) {
-      return IR::Value::create(c->value);
-    }
-    ASSERT(false, "global array init must be constant");
-    return IR::Value::create(0);
-  }
-  
-}  // namespace
-
-void IRTranslator::translateGlobalVarDef(AST::VarDefPtr node, BasicType btype) {
-  (void)btype;
+void IRTranslator::translateGlobalVarDef(AST::VarDefPtr node) {
   ASSERT(node->symbol && node->symbol->is_global, "global var expected");
   auto gid = IR::Id::create(node->symbol->unique_name, IR::IdType::GLOBAL);
-  int len = 1;
+  int len;
   std::vector<IR::ValuePtr> inits;
 
-  if (node->array_dims) {
+  // 全局数组变量
+  if (node->array_dims){
     len = array_elem_count(*node->array_dims);
+    // 先全部初始化为0
     inits.assign(len, IR::Value::create(0));
-    if (node->init) {
+    if (node->init){
       size_t filled = 0;
-      fill_global_init_list(node->init, *node->array_dims, 0,
-                            static_cast<size_t>(len), filled, inits);
+      fill_global_init_list(node->init, *node->array_dims, 0, static_cast<size_t>(len), filled, inits);
     }
-  } else {
+  }
+  else{
     len = 1;
     if (node->init) {
       inits.push_back(global_scalar_value(node->init));
     }
   }
-
-  module->globals.push_back(
-      IR::Global::create(gid, BasicType::Int, len, inits));
+  module->globals.push_back(IR::Global::create(gid, BasicType::Int, len, inits));
 }
 
 void IRTranslator::translateFuncDef(AST::FuncDefPtr node) {
@@ -92,15 +81,14 @@ void IRTranslator::translateFuncDef(AST::FuncDefPtr node) {
   temp_count = 0;
   label_count = 0;
 
-  auto fn = IR::Function::create(IR::Id::create(node->name, IR::IdType::GLOBAL),
-                                 node->return_btype);
+  auto fn = IR::Function::create(IR::Id::create(node->name, IR::IdType::GLOBAL), node->return_btype);
   current_fn = fn;
 
   // 填形参列表
   if(node->func_params){
     for(auto param : node->func_params->params){
       auto pid = IR::Id::create(param->ident, IR::IdType::PARAM);
-      fn->params.push_back({pid, accipit_param_type(param->symbol->type)});
+      fn->params.push_back({pid, std::dynamic_pointer_cast<ArrayType>(param->symbol->type) ? "i32*" : "i32"});
     }
   }
 
@@ -109,15 +97,16 @@ void IRTranslator::translateFuncDef(AST::FuncDefPtr node) {
   auto exit_bb = IR::BasicBlock::create(exit_label);
   bb_table[exit_label] = exit_bb;
 
-  if (node->return_btype == BasicType::Int) {
+  if(node->return_btype == BasicType::Int){
     fn->allocs.push_back(IR::Alloc::create(ret_addr, BasicType::Int, 1));
     exit_bb->insts.push_back(IR::Load::create(ret_value, ret_addr));
     exit_bb->insts.push_back(IR::Return::create(IR::Value::create(ret_value)));
-  } else {
+  }
+  else{
     exit_bb->insts.push_back(IR::Return::create());
   }
   
-  if (node->func_params) {
+  if(node->func_params){
     for (auto& param : node->func_params->params) {
       auto addr = mk_var_addr(param->symbol->unique_name);
       fn->allocs.push_back(IR::Alloc::create(addr, BasicType::Int, 1));
@@ -136,30 +125,24 @@ void IRTranslator::translateFuncDef(AST::FuncDefPtr node) {
   module->functions.push_back(fn);
 }
 
-void IRTranslator::translateBlock(AST::BlockPtr node) {
+void IRTranslator::translateBlock(AST::BlockPtr node){
   for (auto& stmt : node->stmts) {
     translate(stmt);
   }
 }
 
-void IRTranslator::translateVarDecl(AST::VarDeclPtr node) {
-  for (auto& def : node->defs) {
-    if(def->symbol && def->symbol->is_global){
-      translateGlobalVarDef(def, node->btype);
-    }
-    else{
-      translateVarDef(def);
-    }
+void IRTranslator::translateVarDecl(AST::VarDeclPtr node){
+  for(auto& def : node->defs){
+    translateVarDef(def);
   }
 }
 
 void IRTranslator::translateVarDef(AST::VarDefPtr node) {
   // 假设你已经在语义分析阶段为每个变量生成了一个唯一的名称
   // 如果是局部变量，只需要为每一个局部变量分配一个栈上的空间
-  ASSERT(node->symbol != nullptr, "Variable has no symbol");
-  ASSERT(!node->symbol->unique_name.empty(), "Variable has no unique name");
   IR::IdPtr var_addr = lookup_addr(node->symbol);
-  
+
+  // 非数组变量
   if(!node->array_dims){
     current_fn->allocs.push_back(IR::Alloc::create(var_addr, BasicType::Int, 1));
     if(node->init){
@@ -171,15 +154,15 @@ void IRTranslator::translateVarDef(AST::VarDefPtr node) {
   }
   int n = array_elem_count(*node->array_dims);
   current_fn->allocs.push_back(IR::Alloc::create(var_addr, BasicType::Int, n));
+  // 先全部初始化为0
   for (int i = 0; i < n; ++i) {
-    store_init_scalar(var_addr, *node->array_dims, static_cast<size_t>(i),
-                      IR::Value::create(0));
+    store_init_scalar(var_addr, *node->array_dims, static_cast<size_t>(i), IR::Value::create(0));
   }
   if (node->init) {
-    emit_array_init(var_addr, *node->array_dims, node->init);
+    size_t filled = 0;
+    fill_array_init_list(var_addr, *node->array_dims, node->init, 0, static_cast<size_t>(n), filled);
   }
     
-
 // 为了实现数组，你需要进一步完善这个函数
 // #warning IRTranslator::translateVarDef array not implemented
 }
@@ -188,8 +171,7 @@ void IRTranslator::translateAssignStmt(AST::AssignStmtPtr node) {
   // 翻译左值和右值
   // 因为左值一定是个变量，对变量的赋值在Accipit中对应对地址的Store
   // 而右值是一个表达式，可以规约到一个Value
-  auto addr_val = translateLVal(node->lval, true);
-  auto addr = std::dynamic_pointer_cast<IR::Id>(addr_val->value);
+  auto addr = std::dynamic_pointer_cast<IR::Id>(translateLVal(node->lval, true)->value);
   auto recv = new_temp();
   IR::ValuePtr rhs = translateExp(node->exp);
   push_inst(IR::Store::create(recv, rhs, addr));
@@ -205,7 +187,6 @@ void IRTranslator::translateReturnStmt(AST::ReturnStmtPtr node) {
     IR::ValuePtr value = translateExp(node->exp);
     IR::IdPtr recv = new_temp();
     push_inst(IR::Store::create(recv, value, ret_addr));
-    // add_bb_edge(current_bb, bb_table[exit_label]);
   }
   finish_bb_with_jmp(exit_label);
 
@@ -215,25 +196,19 @@ void IRTranslator::translateReturnStmt(AST::ReturnStmtPtr node) {
 IR::ValuePtr IRTranslator::translateLVal(AST::LValPtr node, bool want_addr) {
   // 如果该LVal是整形，请从对应的地址load需要的局部变量
   // 否则，只需要返回该变量的地址
-  // ASSERT(node->symbol != nullptr, "Variable has no symbol");
-  // ASSERT(!node->symbol->unique_name.empty(), "Variable has no unique name");
-  // IR::IdPtr addr = mk_var_addr(node->symbol->unique_name);
-  // IR::IdPtr recv = new_temp();
-  // push_inst(IR::Load::create(recv, addr));
-  // return IR::Value::create(recv);
-
 // #warning Not implemented: IRTranslator::translateLVal
   auto sym = node->symbol;
   auto base = lookup_addr(sym);
   auto arr = std::dynamic_pointer_cast<ArrayType>(sym->type);
 
-  bool is_array_param = arr && !arr->dims.empty() && arr->dims[0] < 0;
   IR::IdPtr cur = base;
-  if (is_array_param) {
+  // 左值是数组形参
+  if(arr && !arr->dims.empty() && arr->dims[0] < 0){
     cur = IR::Id::create(node->ident, IR::IdType::PARAM);
   }
-
-  if (!arr || node->indices.empty()) {
+  // 非数组或者仅数组名无下标
+  if(!arr || node->indices.empty()){
+    // 需要地址还是对应存储的值
     if (want_addr) {
       return IR::Value::create(cur);
     }
@@ -241,23 +216,26 @@ IR::ValuePtr IRTranslator::translateLVal(AST::LValPtr node, bool want_addr) {
     push_inst(IR::Load::create(recv, cur));
     return IR::Value::create(recv);
   }
+  // 数组且有下标时，创建对应的数组元素地址
   std::vector<IR::OffsetDim> offset_dims;
-  for (size_t i = 0; i < node->indices.size(); ++i) {
+  for(size_t i = 0; i < node->indices.size(); ++i){
     auto idx_val = translateExp(node->indices[i]);
     int bound = arr->dims[i];
     if (bound > 0) {
       offset_dims.emplace_back(idx_val, bound);
-    } else {
+    }
+    else{
       offset_dims.emplace_back(idx_val);
     }
   }
-  // 子数组传参：a[2] 要变成 offset [2<4], [0<2]，不能只写 [2<4]
-  if (want_addr && node->indices.size() < arr->dims.size()) {
+  // 子数组传参时要补全维度：a[2] 要变成 offset [2 < 4], [0 < 2]，不能只写 [2 < 4]
+  if(want_addr && node->indices.size() < arr->dims.size()){
     for (size_t j = node->indices.size(); j < arr->dims.size(); ++j) {
       int bound = arr->dims[j];
-      if (bound > 0) {
+      if(bound > 0){
         offset_dims.emplace_back(IR::Value::create(0), bound);
-      } else {
+      }
+      else{
         offset_dims.emplace_back(IR::Value::create(0));
       }
     }
@@ -266,13 +244,13 @@ IR::ValuePtr IRTranslator::translateLVal(AST::LValPtr node, bool want_addr) {
   push_inst(IR::Offset::create(recv, BasicType::Int, cur, std::move(offset_dims)));
   cur = recv;
 
-  if (want_addr) {
+  // 最终传递地址或者存储值
+  if(want_addr){
     return IR::Value::create(cur);
   }
   recv = new_temp();
   push_inst(IR::Load::create(recv, cur));
   return IR::Value::create(recv);
-
 }
 
 IR::ValuePtr IRTranslator::translateBinaryExp(AST::BinaryExpPtr node) {
@@ -280,14 +258,13 @@ IR::ValuePtr IRTranslator::translateBinaryExp(AST::BinaryExpPtr node) {
   auto left_value = translateExp(node->left);
   auto right_value = translateExp(node->right);
   auto recv = new_temp();
-  push_inst(IR::BinExpr::create(recv, node->op, std::move(left_value),
-                                std::move(right_value)));
+  push_inst(IR::BinExpr::create(recv, node->op, std::move(left_value), std::move(right_value)));
   return IR::Value::create(recv);
 }
 
 IR::ValuePtr IRTranslator::translateUnaryExp(AST::UnaryExpPtr node) {
-  // 如果是+ 直接忽略并翻译内部表达式
-  // 如果是- ! 翻译内部表达式后多加一条指令计算
+  // 如果是+，直接忽略并翻译内部表达式
+  // 如果是-或!，翻译内部表达式后多加一条指令计算
   if(node->op == UnaryOp::Pos){
     return translateExp(node->exp);
   }
@@ -336,152 +313,108 @@ IR::ValuePtr IRTranslator::translateFuncCall(AST::FuncCallPtr node) {
 // #warning Not implemented: IRTranslator::translateFuncCall
 }
 
+// 全局变量初始化值只允许常量
+IR::ValuePtr IRTranslator::global_scalar_value(AST::NodePtr val) {
+  if (auto c = std::dynamic_pointer_cast<AST::IntConst>(val)) {
+    return IR::Value::create(c->value);
+  }
+  ASSERT(false, "global array init must be constant");
+  return IR::Value::create(0);
+}
 
 void IRTranslator::ensure_bb_has_terminator() {
-  if (current_bb->insts.empty()) {
-    finish_bb_with_jmp(exit_label);
-    return;
-  }
-  auto last = current_bb->insts.back();
-  if (!std::dynamic_pointer_cast<IR::Branch>(last) &&
-      !std::dynamic_pointer_cast<IR::Jmp>(last) &&
-      !std::dynamic_pointer_cast<IR::Return>(last)) {
+  if(!bb_has_terminator(current_bb)){
     finish_bb_with_jmp(exit_label);
   }
 }
 
-std::string IRTranslator::accipit_param_type(const TypePtr& t){
-  if(std::dynamic_pointer_cast<ArrayType>(t)){
-    return "i32*";
-  }
-  return "i32";
-}  // i32 / i32*
 
-IRTranslator::SubarrayChoice IRTranslator::pick_subarray_block(
-  size_t filled, const std::vector<int>& dims, size_t dim_begin) const {
-for (size_t i = dim_begin + 1; i < dims.size(); ++i) {
-  size_t subarr_size = 1;
-  for (size_t j = i; j < dims.size(); ++j) {
-    subarr_size *= static_cast<size_t>(dims[j]);
-  }
-  if (filled % subarr_size == 0) {
-    return {i, subarr_size};
-  }
-}
-return {dims.size(), 0};
-}
-
-void IRTranslator::store_init_scalar(IR::IdPtr base, const std::vector<int>& dims,
-                                   size_t flat_index, IR::ValuePtr val) {
-int total = array_elem_count(dims);
-auto recv = new_temp();
-std::vector<IR::OffsetDim> offset_dims;
-offset_dims.emplace_back(IR::Value::create(static_cast<int>(flat_index)), total);
-push_inst(IR::Offset::create(recv, BasicType::Int, base, std::move(offset_dims)));
-auto st_recv = new_temp();
-push_inst(IR::Store::create(st_recv, val, recv));
-}
-
-void IRTranslator::fill_array_init_list(IR::IdPtr base, const std::vector<int>& dims,
-                                      AST::NodePtr init_node, size_t dim_begin,
-                                      size_t block_size, size_t& filled) {
-size_t block_begin = filled;
-size_t block_end = block_begin + block_size;
-
-auto list = std::dynamic_pointer_cast<AST::InitValList>(init_node);
-ASSERT(list, "array init must be list");
-
-for (auto& val : list->vals) {
-  ASSERT(filled < block_end, "excess initializers");
-
-  if (auto sub_list = std::dynamic_pointer_cast<AST::InitValList>(val)) {
-    size_t local_filled = filled - block_begin;
-    auto choice = pick_subarray_block(local_filled, dims, dim_begin);
-    ASSERT(choice.block_size > 0, "excess initializers");
-    fill_array_init_list(base, dims, sub_list, choice.dim_index,
-                         choice.block_size, filled);
-    continue;
-  }
-
-  if (!val) {
-    size_t local_filled = filled - block_begin;
-    auto choice = pick_subarray_block(local_filled, dims, dim_begin);
-    ASSERT(choice.block_size > 0, "excess initializers");
-    size_t zero_begin = filled;
-    filled += choice.block_size;
-    for (size_t k = zero_begin; k < filled; ++k) {
-      store_init_scalar(base, dims, k, IR::Value::create(0));
+IRTranslator::SubarrayChoice IRTranslator::pick_subarray_block(size_t filled, const std::vector<int>& dims, size_t dim_begin) const {
+  for (size_t i = dim_begin + 1; i < dims.size(); ++i) {
+    size_t subarr_size = 1;
+    for (size_t j = i; j < dims.size(); ++j) {
+      subarr_size *= static_cast<size_t>(dims[j]);
     }
-    continue;
+    if (filled % subarr_size == 0) {
+      return {i, subarr_size};
+    }
   }
-
-  store_init_scalar(base, dims, filled, translateExp(val));
-  filled += 1;
-  }
-  for (size_t k = filled; k < block_end; ++k) {
-    store_init_scalar(base, dims, k, IR::Value::create(0));
-  }
-  filled = block_end;
+  return {dims.size(), 0};
 }
 
-void IRTranslator::fill_global_init_list(AST::NodePtr init_node,
-                                       const std::vector<int>& dims,
-                                       size_t dim_begin, size_t block_size,
-                                       size_t& filled,
-                                       std::vector<IR::ValuePtr>& out) {
+void IRTranslator::store_init_scalar(IR::IdPtr base, const std::vector<int>& dims, size_t flat_index, IR::ValuePtr val) {
+  int total = array_elem_count(dims);
+  auto recv = new_temp();
+  std::vector<IR::OffsetDim> offset_dims;
+  offset_dims.emplace_back(IR::Value::create(static_cast<int>(flat_index)), total);
+  push_inst(IR::Offset::create(recv, BasicType::Int, base, std::move(offset_dims)));
+  auto st_recv = new_temp();
+  push_inst(IR::Store::create(st_recv, val, recv));
+}
+
+
+void IRTranslator::traverse_array_init_list(AST::NodePtr init, const std::vector<int>& dims, size_t dim_begin, size_t block_size, size_t& filled, const std::function<void(size_t index, AST::NodePtr scalar)>& write_scalar, const std::function<void(size_t begin, size_t count)>& write_zeros){
   size_t block_begin = filled;
   size_t block_end = block_begin + block_size;
 
-  auto list = std::dynamic_pointer_cast<AST::InitValList>(init_node);
-  ASSERT(list, "array init must be list");
+  auto list = std::dynamic_pointer_cast<AST::InitValList>(init);
 
   for (auto& val : list->vals) {
-    ASSERT(filled < block_end, "excess initializers");
-
     if (auto sub_list = std::dynamic_pointer_cast<AST::InitValList>(val)) {
       size_t local_filled = filled - block_begin;
       auto choice = pick_subarray_block(local_filled, dims, dim_begin);
-      ASSERT(choice.block_size > 0, "excess initializers");
-      fill_global_init_list(sub_list, dims, choice.dim_index, choice.block_size,
-                            filled, out);
+      traverse_array_init_list(sub_list, dims, choice.dim_index, choice.block_size, filled, write_scalar, write_zeros);
       continue;
     }
 
     if (!val) {
       size_t local_filled = filled - block_begin;
       auto choice = pick_subarray_block(local_filled, dims, dim_begin);
-      ASSERT(choice.block_size > 0, "excess initializers");
-      size_t zero_begin = filled;
+      write_zeros(filled, choice.block_size);
       filled += choice.block_size;
-      for (size_t k = zero_begin; k < filled; ++k) {
-        out[k] = IR::Value::create(0);
-      }
       continue;
     }
-
-    out[filled] = global_scalar_value(val);
+    write_scalar(filled, val);
     filled += 1;
+  }
+  if(filled < block_end){
+    write_zeros(filled, block_end - filled);
   }
   filled = block_end;
 }
 
-size_t IRTranslator::emit_array_init(IR::IdPtr base, const std::vector<int>& dims, AST::NodePtr init, size_t flat_index) {
-  if (auto c = std::dynamic_pointer_cast<AST::IntConst>(init)) {
-    store_init_scalar(base, dims, 0, IR::Value::create(c->value));
-    return 1;
-  }               
-  (void)flat_index;
-  if (!init) {
-    return 0;
-  }
-  size_t filled = 0;
-  fill_array_init_list(base, dims, init, 0,
-                      static_cast<size_t>(array_elem_count(dims)), filled);
-  return filled;
+
+void IRTranslator::fill_array_init_list(IR::IdPtr base, const std::vector<int>& dims, AST::NodePtr init_node, size_t dim_begin, size_t block_size, size_t& filled){
+  traverse_array_init_list(init_node, dims, dim_begin, block_size, filled, 
+    [&](size_t index, AST::NodePtr scalar){
+      store_init_scalar(base, dims, index, translateExp(scalar));
+    },
+    [&](size_t begin, size_t count){
+      for (size_t k = begin; k < begin + count; ++k) {
+        store_init_scalar(base, dims, k, IR::Value::create(0));
+      }
+    }
+  );
+}
+
+
+
+void IRTranslator::fill_global_init_list(AST::NodePtr init_node, const std::vector<int>& dims, size_t dim_begin, size_t block_size, size_t& filled, std::vector<IR::ValuePtr>& out){
+  traverse_array_init_list(init_node, dims, dim_begin, block_size, filled,
+    [&](size_t index, AST::NodePtr scalar) {
+      out[index] = global_scalar_value(scalar);
+    },
+    [&](size_t begin, size_t count) {
+      for (size_t k = begin; k < begin + count; ++k) {
+        out[k] = IR::Value::create(0);
+      }
+    }
+  );
 }
 
 void IRTranslator::translateCond(AST::NodePtr cond, IR::IdPtr true_label, IR::IdPtr false_label) {
   if (auto bin = std::dynamic_pointer_cast<AST::BinaryExp>(cond)) {
+    // 对与/或进行短路操作，嵌套插入中间块
     if (bin->op == BinaryOp::LAnd) {
       auto mid = new_label();
       push_bb(mid);  // 先创建块并登记
@@ -505,7 +438,7 @@ void IRTranslator::translateCond(AST::NodePtr cond, IR::IdPtr true_label, IR::Id
     add_bb_edge(current_bb, bb_table[false_label]);
     return;
   }
-  // if (x) → x != 0
+  // if(x) 相当于 x != 0
   auto v = translateExp(cond);
   auto recv = new_temp();
   push_inst(IR::BinExpr::create(recv, BinaryOp::Ne, v, zero_value));

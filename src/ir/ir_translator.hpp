@@ -5,7 +5,7 @@
 #include <vector>
 #include <unordered_map>
 #include <string>
-
+#include <functional>
 #include "ast/tree.hpp"
 #include "ir/ir.hpp"
 
@@ -46,7 +46,7 @@ class IRTranslator {
   void translateIfStmt(AST::IfStmtPtr node);
   void translateWhileStmt(AST::WhileStmtPtr node);
   void translateEmptyStmt(AST::EmptyStmtPtr node);
-  void translateGlobalVarDef(AST::VarDefPtr node, BasicType btype = BasicType::Int);
+  void translateGlobalVarDef(AST::VarDefPtr node);
   // IR::ValuePtr translateLVal(AST::LValPtr node);
   IR::ValuePtr translateLVal(AST::LValPtr node, bool want_addr = false);
   IR::ValuePtr translateBinaryExp(AST::BinaryExpPtr node);
@@ -115,12 +115,13 @@ class IRTranslator {
     add_bb_edge(current_bb, bb_table[target]);
   }
 
+  // 判断基本块是否能正常结束
   inline bool bb_has_terminator(const IR::BasicBlockPtr& bb) {
+    // 空块返回false
     if (bb->insts.empty()) return false;
     auto last = bb->insts.back();
-    return std::dynamic_pointer_cast<IR::Branch>(last) ||
-           std::dynamic_pointer_cast<IR::Jmp>(last) ||
-           std::dynamic_pointer_cast<IR::Return>(last);
+    // 最后一条指令应该是分支，跳转或返回
+    return std::dynamic_pointer_cast<IR::Branch>(last) || std::dynamic_pointer_cast<IR::Jmp>(last) || std::dynamic_pointer_cast<IR::Return>(last);
   }
 
 
@@ -131,7 +132,9 @@ class IRTranslator {
     if(sym->is_global){
       return IR::Id::create(sym->unique_name, IR::IdType::GLOBAL);
     }
-    return mk_var_addr(sym->unique_name);
+    else{
+      return mk_var_addr(sym->unique_name);
+    }
   }
 
   /// @brief 全局 name，局部 %unique.addr
@@ -148,19 +151,18 @@ class IRTranslator {
   }
 
   void ensure_bb_has_terminator(); // 函数体译完：无 terminator 则 jmp exit
+  
+  struct SubarrayChoice { 
+    size_t dim_index; 
+    size_t block_size; 
+  };
 
-  std::string accipit_param_type(const TypePtr& t);  // i32 / i32*
-
-  size_t emit_array_init(IR::IdPtr base, const std::vector<int>& dims, AST::NodePtr init, size_t flat_index = 0);  // InitValList 展平
-
-  struct SubarrayChoice { size_t dim_index; size_t block_size; };
+  IR::ValuePtr global_scalar_value(AST::NodePtr val);
   SubarrayChoice pick_subarray_block(size_t filled, const std::vector<int>& dims, size_t dim_begin) const;
   void store_init_scalar(IR::IdPtr base, const std::vector<int>& dims, size_t flat_index, IR::ValuePtr val);
-  void fill_array_init_list(IR::IdPtr base, const std::vector<int>& dims, AST::NodePtr init,
-                            size_t dim_begin, size_t block_size, size_t& filled);
-  void fill_global_init_list(AST::NodePtr init, const std::vector<int>& dims,
-                             size_t dim_begin, size_t block_size, size_t& filled,
-                             std::vector<IR::ValuePtr>& out);
+  void traverse_array_init_list(AST::NodePtr init, const std::vector<int>& dims, size_t dim_begin, size_t block_size, size_t& filled, const std::function<void(size_t index, AST::NodePtr scalar)>& write_scalar, const std::function<void(size_t begin, size_t count)>& write_zeros);
+  void fill_array_init_list(IR::IdPtr base, const std::vector<int>& dims, AST::NodePtr init, size_t dim_begin, size_t block_size, size_t& filled);
+  void fill_global_init_list(AST::NodePtr init, const std::vector<int>& dims, size_t dim_begin, size_t block_size, size_t& filled, std::vector<IR::ValuePtr>& out);
 
 };
 
