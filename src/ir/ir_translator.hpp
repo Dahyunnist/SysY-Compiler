@@ -160,6 +160,8 @@ class IRTranslator {
   IR::ValuePtr global_scalar_value(AST::NodePtr val);
   SubarrayChoice pick_subarray_block(size_t filled, const std::vector<int>& dims, size_t dim_begin) const;
   void store_init_scalar(IR::IdPtr base, const std::vector<int>& dims, size_t flat_index, IR::ValuePtr val);
+  void store_init_scalar_at(IR::IdPtr base, const std::vector<int>& dims, IR::ValuePtr flat_index, IR::ValuePtr val);
+  void emit_zero_fill_range(IR::IdPtr base, const std::vector<int>& dims, size_t begin, size_t count);
   void traverse_array_init_list(AST::NodePtr init, const std::vector<int>& dims, size_t dim_begin, size_t block_size, size_t& filled, const std::function<void(size_t index, AST::NodePtr scalar)>& write_scalar, const std::function<void(size_t begin, size_t count)>& write_zeros);
   void fill_array_init_list(IR::IdPtr base, const std::vector<int>& dims, AST::NodePtr init, size_t dim_begin, size_t block_size, size_t& filled);
   void fill_global_init_list(AST::NodePtr init, const std::vector<int>& dims, size_t dim_begin, size_t block_size, size_t& filled, std::vector<IR::ValuePtr>& out);

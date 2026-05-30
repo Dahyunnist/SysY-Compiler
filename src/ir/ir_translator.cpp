@@ -154,13 +154,11 @@ void IRTranslator::translateVarDef(AST::VarDefPtr node) {
   }
   int n = array_elem_count(*node->array_dims);
   current_fn->allocs.push_back(IR::Alloc::create(var_addr, BasicType::Int, n));
-  // 先全部初始化为0
-  for (int i = 0; i < n; ++i) {
-    store_init_scalar(var_addr, *node->array_dims, static_cast<size_t>(i), IR::Value::create(0));
-  }
   if (node->init) {
     size_t filled = 0;
     fill_array_init_list(var_addr, *node->array_dims, node->init, 0, static_cast<size_t>(n), filled);
+  } else {
+    emit_zero_fill_range(var_addr, *node->array_dims, 0, static_cast<size_t>(n));
   }
     
 // 为了实现数组，你需要进一步完善这个函数
@@ -342,14 +340,68 @@ IRTranslator::SubarrayChoice IRTranslator::pick_subarray_block(size_t filled, co
   return {dims.size(), 0};
 }
 
-void IRTranslator::store_init_scalar(IR::IdPtr base, const std::vector<int>& dims, size_t flat_index, IR::ValuePtr val) {
+void IRTranslator::store_init_scalar_at(IR::IdPtr base, const std::vector<int>& dims, IR::ValuePtr flat_index, IR::ValuePtr val) {
   int total = array_elem_count(dims);
   auto recv = new_temp();
   std::vector<IR::OffsetDim> offset_dims;
-  offset_dims.emplace_back(IR::Value::create(static_cast<int>(flat_index)), total);
+  offset_dims.emplace_back(std::move(flat_index), total);
   push_inst(IR::Offset::create(recv, BasicType::Int, base, std::move(offset_dims)));
   auto st_recv = new_temp();
   push_inst(IR::Store::create(st_recv, val, recv));
+}
+
+void IRTranslator::store_init_scalar(IR::IdPtr base, const std::vector<int>& dims, size_t flat_index, IR::ValuePtr val) {
+  store_init_scalar_at(base, dims, IR::Value::create(static_cast<int>(flat_index)), val);
+}
+
+void IRTranslator::emit_zero_fill_range(IR::IdPtr base, const std::vector<int>& dims, size_t begin, size_t count) {
+  if (count == 0) {
+    return;
+  }
+  if (count <= 16) {
+    for (size_t k = begin; k < begin + count; ++k) {
+      store_init_scalar(base, dims, k, IR::Value::create(0));
+    }
+    return;
+  }
+
+  auto idx_addr = IR::Id::create("zero.idx." + std::to_string(temp_count++), IR::IdType::LOCAL);
+  current_fn->allocs.push_back(IR::Alloc::create(idx_addr, BasicType::Int, 1));
+
+  auto l_cond = new_label();
+  auto l_body = new_label();
+  auto l_end = new_label();
+  push_bb(l_cond);
+  push_bb(l_body);
+  push_bb(l_end);
+
+  auto st = new_temp();
+  push_inst(IR::Store::create(st, IR::Value::create(static_cast<int>(begin)), idx_addr));
+  finish_bb_with_jmp(l_cond);
+
+  current_bb = bb_table[l_cond];
+  auto idx = new_temp();
+  push_inst(IR::Load::create(idx, idx_addr));
+  auto cmp = new_temp();
+  push_inst(IR::BinExpr::create(cmp, BinaryOp::Lt, IR::Value::create(idx),
+                                IR::Value::create(static_cast<int>(begin + count))));
+  push_inst(IR::Branch::create(IR::Value::create(cmp), l_body, l_end));
+  add_bb_edge(current_bb, bb_table[l_body]);
+  add_bb_edge(current_bb, bb_table[l_end]);
+
+  current_bb = bb_table[l_body];
+  auto idx2 = new_temp();
+  push_inst(IR::Load::create(idx2, idx_addr));
+  store_init_scalar_at(base, dims, IR::Value::create(idx2), IR::Value::create(0));
+  auto idx3 = new_temp();
+  push_inst(IR::Load::create(idx3, idx_addr));
+  auto plus = new_temp();
+  push_inst(IR::BinExpr::create(plus, BinaryOp::Add, IR::Value::create(idx3), IR::Value::create(1)));
+  auto st2 = new_temp();
+  push_inst(IR::Store::create(st2, IR::Value::create(plus), idx_addr));
+  finish_bb_with_jmp(l_cond);
+
+  current_bb = bb_table[l_end];
 }
 
 
@@ -390,9 +442,7 @@ void IRTranslator::fill_array_init_list(IR::IdPtr base, const std::vector<int>& 
       store_init_scalar(base, dims, index, translateExp(scalar));
     },
     [&](size_t begin, size_t count){
-      for (size_t k = begin; k < begin + count; ++k) {
-        store_init_scalar(base, dims, k, IR::Value::create(0));
-      }
+      emit_zero_fill_range(base, dims, begin, count);
     }
   );
 }
