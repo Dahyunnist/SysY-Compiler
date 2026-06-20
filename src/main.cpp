@@ -24,7 +24,7 @@ class Argument {
   std::string input_file;
   std::string output_file;
   bool output_ir = false;
-  bool use_venus = false;
+  bool use_venus = true;
 
   Argument(int argc, char** argv) {
     if (argc < 2) {
@@ -35,6 +35,8 @@ class Argument {
     for (int i = 1; i < argc; i++) {
       if (std::string(argv[i]) == "--ir") {
         output_ir = true;
+      } else if (std::string(argv[i]) == "--qemu") {
+        use_venus = false;
       } else if (std::string(argv[i]) == "--venus") {
         use_venus = true;
       } else if (pos == 1) {
@@ -87,17 +89,12 @@ int main(int argc, char** argv) {
       }
       std::ostream& output = args.output_file.empty() ? std::cout : output_file;
 
-      root->print_tree();
-      std::cout << "Parse succeeded" << std::endl;
-
       auto type_checker = TypeChecker();
       type_checker.check(root);
-      std::cout << "Semantic check passed" << std::endl;
 
       auto ir_translator = IRTranslator();
       ir_translator.translate(root);
       auto ir = ir_translator.get_module();
-      std::cout << "IR generated" << std::endl;
 
       if (args.output_ir) {
         output << ir;
@@ -107,15 +104,12 @@ int main(int argc, char** argv) {
       auto inst_selector = InstSelector();
       inst_selector.select(ir);
       auto asms = inst_selector.get_module();
-      std::cout << "Instruction selection done" << std::endl;
 
       auto reg_allocater = RegAllocator();
       reg_allocater.allocate(asms);
-      std::cout << "Register allocation done" << std::endl;
 
       auto asm_emitter = ASMEmitter(args.use_venus, output);
       asm_emitter.emit(asms);
-      std::cout << "Assembly generated" << std::endl;
     }
 
     return 0;
