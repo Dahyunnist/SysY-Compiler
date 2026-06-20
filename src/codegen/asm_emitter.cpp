@@ -1,10 +1,5 @@
 #include "asm_emitter.hpp"
 
-// namespace {
-// bool fit_imm12(int v){ return v >= -2048 && v <= 2047; }
-// int align16(int v){ return (v + 15) / 16 * 16; }
-// }  // namespace
-
 void ASMEmitter::emit(ASM::Module& mod) {
   if(!mod.globals.empty()){
     output << "    .data\n";

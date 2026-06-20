@@ -40,14 +40,12 @@ class InstSelector {
   int ensure_stack_slot(const IR::IdPtr& id, int size = 4);
   int ensure_outgoing_slot(int idx);
   bool is_address_like(const IR::IdPtr& id) const;
-  // int get_param_index(const std::string& name) const;
   void load_value_to_reg(const IR::ValuePtr& value, const ASM::Reg& reg);
   void load_id_value_to_reg(const IR::IdPtr& id, const ASM::Reg& reg);
   void store_reg_to_id(const ASM::Reg& rs, const IR::IdPtr& id);
   void load_from_stack(const ASM::Reg& rd, int offset);
   void store_to_stack(const ASM::Reg& rs, int offset);
   void add_imm_to_reg(const ASM::Reg& rd, const ASM::Reg& rs, int imm);
-  // std::string scoped_label(const IR::IdPtr& label) const;
 
   // 形如%n.addr的id要按地址处理
   std::set<std::string> address_like_ids;

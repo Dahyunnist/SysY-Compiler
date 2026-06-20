@@ -528,9 +528,6 @@ class Function {
     return std::make_shared<Function>(name, temps);
   }
 
-  /// @brief allocate space for temporary variables
-  /// @param size size of the variable, in bytes
-  /// @return the offset from sp
   inline int alloc_temp(IR::IdPtr addr, int size = 4){
     var_offset[addr->name] = temp_stack_size;
     int curr_offset = temp_stack_size;
@@ -538,9 +535,6 @@ class Function {
     return curr_offset;
   }
 
-  /// @brief allocate space for saved registers
-  /// @param size size of the register, in bytes
-  /// @return the offset from fp
   inline int alloc_reg(int size){
     reg_stack_size += size;
     int fp_offset = -reg_stack_size;

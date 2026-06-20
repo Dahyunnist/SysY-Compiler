@@ -8,11 +8,11 @@
 #include "codegen/inst_selector.hpp"
 
 namespace {
-ASM::Reg arg_reg(int idx){
-  static const ASM::Reg regs[8] = {ASM::Reg::a0, ASM::Reg::a1, ASM::Reg::a2, ASM::Reg::a3, ASM::Reg::a4, ASM::Reg::a5, ASM::Reg::a6, ASM::Reg::a7};
-  return regs[idx];
+  ASM::Reg arg_reg(int idx){
+    static const ASM::Reg regs[8] = {ASM::Reg::a0, ASM::Reg::a1, ASM::Reg::a2, ASM::Reg::a3, ASM::Reg::a4, ASM::Reg::a5, ASM::Reg::a6, ASM::Reg::a7};
+    return regs[idx];
+  }
 }
-}  // namespace
 
 void InstSelector::select(const IR::ModulePtr module){
   // 先处理全局变量
@@ -430,14 +430,6 @@ bool InstSelector::is_address_like(const IR::IdPtr& id) const {
   return id->id_type == IR::IdType::GLOBAL || address_like_ids.find(id->name) != address_like_ids.end();
 }
 
-// int InstSelector::get_param_index(const std::string& name) const {
-//   auto it = curr_param_index.find(name);
-//   if(it == curr_param_index.end()){
-//     return -1;
-//   }
-//   return it->second;
-// }
-
 // 将value载入寄存器
 void InstSelector::load_value_to_reg(const IR::ValuePtr& value, const ASM::Reg& reg){
   if(value->value_type == IR::ValueType::Const){
@@ -468,8 +460,6 @@ void InstSelector::load_id_value_to_reg(const IR::IdPtr& id, const ASM::Reg& reg
   }
   // 全局变量载入地址
   if(id->id_type == IR::IdType::GLOBAL){
-    // In Accipit IR, global ids are address-like symbols (region base).
-    // Scalar loads/stores should be represented by explicit load/store nodes.
     push_inst(ASM::La::create(reg, id->name));
     return;
   }
@@ -530,7 +520,3 @@ void InstSelector::add_imm_to_reg(const ASM::Reg& rd, const ASM::Reg& rs, int im
   push_inst(ASM::Li::create(ASM::Reg::t3, imm));
   push_inst(ASM::Arith::create(rd, rs, ASM::Reg::t3, ASM::Arith::Op::Add));
 }
-
-// std::string InstSelector::scoped_label(const IR::IdPtr& label) const {
-//   return curr_fn->name + "." + label->name;
-// }
